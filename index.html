@@ -140,6 +140,9 @@
       <!-- Assigned & Pending Projects Section with Student Submission -->
       <div id="st-projects-section" class="space-y-2.5"></div>
 
+      <!-- Daily Routine Fine Status -->
+      <div id="st-fine-section" class="hidden"></div>
+
       <!-- Daily Routine Form -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -502,6 +505,7 @@
         <button onclick="switchUstadTab('comp')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="comp">Competitions</button>
         <button onclick="switchUstadTab('leaves')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="leaves">Leaves, Notices & Fin</button>
         <button onclick="switchUstadTab('students')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="students">Students & Clubs</button>
+        <button onclick="switchUstadTab('fines')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="fines">Fines</button>
         <button onclick="switchUstadTab('inst')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="inst">Institution Settings</button>
         <button onclick="switchUstadTab('settings')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="settings">Edit App & Timetable</button>
       </div>
@@ -905,6 +909,53 @@
           <input type="text" id="st-search" onkeyup="renderUstadStudents()" placeholder="Search student..." class="text-xs border border-slate-200 rounded-lg px-3 py-1.5" />
         </div>
         <div id="ust-students-list" class="divide-y divide-slate-100 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- USTAD TAB: DAILY ROUTINE FINES -->
+    <section id="ust-tab-fines" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3">
+        <div>
+          <h3 class="font-extrabold text-slate-800 text-sm">💸 Daily Routine Fine Settings</h3>
+          <p class="text-[11px] text-slate-500">A day's routine must be recorded on the same day or within the grace days. If not recorded by then (or recorded after the grace period), the fine is added automatically. Fridays and approved leave days are exempt. Leave <b>Start Date</b> empty to switch fines off.</p>
+        </div>
+        <form onsubmit="saveFineSettings(event)" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div>
+            <label class="text-[10px] font-bold text-slate-400">Fine per day (₹)</label>
+            <input type="number" id="fs-amount" min="0" value="2" class="w-full border border-slate-200 rounded-lg px-3 py-2 mt-0.5 font-bold" />
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-400">Extra grace days</label>
+            <input type="number" id="fs-grace" min="0" value="1" class="w-full border border-slate-200 rounded-lg px-3 py-2 mt-0.5 font-bold" />
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-400">Fine Start Date</label>
+            <input type="date" id="fs-start" class="w-full border border-slate-200 rounded-lg px-3 py-2 mt-0.5" />
+          </div>
+          <label class="flex items-center gap-2 border border-slate-200 rounded-lg px-3 py-2 mt-4 cursor-pointer bg-slate-50">
+            <input type="checkbox" id="fs-skipfri" checked class="accent-[#0f3d3e]" />
+            <span class="font-bold text-slate-700">Skip Fridays</span>
+          </label>
+          <button type="submit" class="col-span-2 sm:col-span-4 bg-brand text-white font-bold py-2.5 rounded-xl">Save Fine Settings</button>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-extrabold text-slate-800 text-sm">📋 Student Fine Register</h3>
+          <div id="ufine-totals" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+        </div>
+        <div id="ufine-list" class="divide-y divide-slate-100 text-xs"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3">
+        <h3 class="font-extrabold text-slate-800 text-sm">💵 Record Fine Payment (Cash Received)</h3>
+        <form onsubmit="recordFinePayment(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-slate-50 p-3 rounded-xl">
+          <select id="fp-student" required class="bg-white border border-slate-200 rounded-lg px-2.5 py-2 font-semibold"></select>
+          <input type="number" id="fp-amount" required min="1" placeholder="Amount received (₹)" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
+          <button type="submit" class="bg-emerald-700 text-white font-bold py-2 rounded-lg">Record Payment</button>
+        </form>
+        <div id="ufine-payments" class="space-y-1.5 text-xs max-h-60 overflow-y-auto"></div>
       </div>
     </section>
 
@@ -1481,10 +1532,12 @@
 
       const today = todayStr();
       document.getElementById('daily-date').value = today;
+      document.getElementById('daily-date').max = today;
       renderDailyFormFields();
       loadDailyForDate();
 
       renderStudentExamResults();
+      renderStudentFines();
       renderStudentProjectsSection();
       renderLeaderboards();
       fetchQuizWeeklyToppers(false);
@@ -1668,7 +1721,7 @@
         SabqList: sabqList,
         School: school,
         DetailsJSON: JSON.stringify(details),
-        Timestamp: new Date().toISOString()
+        Timestamp: (APP.dailyLogs.find(l => l.ID === id) || {}).Timestamp || new Date().toISOString()
       };
       const idx = APP.dailyLogs.findIndex(l => l.ID === id);
       if (idx >= 0) APP.dailyLogs[idx] = row; else APP.dailyLogs.push(row);
@@ -1676,7 +1729,10 @@
       apiCall({ action: 'saveDaily', row });
       renderLeaderboards();
       renderStudentProfile();
-      alert(`Saved! You earned ${pts} points for ${date}.`);
+      renderStudentFines();
+      const fsv = getFineSettings();
+      const isLate = fsv.startDate && date >= fsv.startDate && todayStr() > addDaysStr(date, Number(fsv.grace) || 0);
+      alert(`Saved! You earned ${pts} points for ${date}.` + (isLate ? `\n\n⚠️ This entry is late — a fine of ₹${fsv.amount} applies for ${date}.` : ''));
     }
 
     // ================= STUDENT PROJECTS (ASSIGNED BY, SUBMIT TICKET, APPROVED BY) =================
@@ -2251,7 +2307,7 @@
       const pjBtn = document.getElementById('pj-submit-btn');
       if (pjBtn) pjBtn.textContent = `Publish Project (Assigned by ${APP.user.data.name})`;
       const stOpts = APP.config.students.map(s => `<option value="${s.id}">${s.id} - ${s.name} (${s.batch})</option>`).join('');
-      ['bg-student', 'cp-student', 'ulv-student'].forEach(id => document.getElementById(id).innerHTML = stOpts);
+      ['bg-student', 'cp-student', 'ulv-student', 'fp-student'].forEach(id => document.getElementById(id).innerHTML = stOpts);
       onEvalBatchChange();
 
       const awards = calculate6MonthlyAwards();
@@ -2276,6 +2332,7 @@
       renderUstadFinanceOverview();
       renderUstadClubsEditor();
       renderUstadStudents();
+      renderUstadFines();
       renderCfgDailyItems();
       renderCfgKithabs();
       renderCfgTimetable();
@@ -2297,7 +2354,7 @@
     }
 
     function switchUstadTab(tab) {
-      ['eval', 'exams', 'projects', 'comp', 'leaves', 'students', 'inst', 'settings'].forEach(t => {
+      ['eval', 'exams', 'projects', 'comp', 'leaves', 'students', 'fines', 'inst', 'settings'].forEach(t => {
         document.getElementById(`ust-tab-${t}`).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.ust-tab-btn').forEach(b => {
@@ -3299,8 +3356,10 @@
     function renderUstadStudents() {
       const q = (document.getElementById('st-search').value || '').toLowerCase();
       const list = APP.config.students.filter(s => s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q));
+      const fineIdx = buildLogIndex();
       document.getElementById('ust-students-list').innerHTML = list.map(s => {
         const sc = getStudentScores(s.id);
+        const sf = getStudentFines(s.id, fineIdx);
         return `
           <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -3312,7 +3371,7 @@
               </div>
             </div>
             <div class="flex items-center gap-1.5">
-              <span class="font-bold text-brand mr-1">D:${sc.daily} | C:${sc.comp}</span>
+              <span class="font-bold text-brand mr-1">D:${sc.daily} | C:${sc.comp}${getFineSettings().startDate ? ` | <span class="text-red-600">Fine:₹${sf.due}</span>` : ''}</span>
               <button type="button" onclick="viewStudentDirectory('${s.id}')" class="px-2.5 py-1 bg-teal-50 text-brand font-bold rounded-lg border border-teal-200">Details</button>
               <button type="button" onclick="editStudent('${s.id}')" class="px-2.5 py-1 bg-amber-100 text-amber-800 font-bold rounded-lg">Edit</button>
               <button type="button" onclick="deleteStudent('${s.id}')" class="px-2.5 py-1 bg-red-100 text-red-700 font-bold rounded-lg">Del</button>
@@ -3336,6 +3395,7 @@
           <p><b>Guardian:</b> ${prof.guardian || 'Not set'} | <b>Phone:</b> ${prof.phone || 'Not set'}</p>
           <p><b>Reference ID:</b> ${prof.aadhaar || 'Not set'} | <b>DOB/Blood:</b> ${prof.dob || 'Not set'}</p>
           <p><b>Address:</b> ${prof.address || 'Not set'}</p>
+          ${fineSummaryText(id)}
           <div class="p-2.5 bg-slate-50 rounded-xl font-bold text-brand">Daily: ${sc.daily} | Comp: ${sc.comp} | Club: ${sc.club} | Acad/Proj: ${sc.acad}</div>
         </div>
       `;
@@ -3616,6 +3676,237 @@
             </div>
           </div>`;
       }).join('');
+    }
+
+    // ================= DAILY ROUTINE FINES =================
+    function getFineSettings() {
+      return Object.assign({ amount: 2, grace: 1, startDate: '', skipFriday: true }, (APP.config && APP.config.fineSettings) || {});
+    }
+    function getFinePayments() { return (APP.config && APP.config.finePayments) || []; }
+    function addDaysStr(s, n) {
+      const p = String(s).split('-').map(Number);
+      const dt = new Date(p[0], p[1] - 1, p[2] + n);
+      return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+    }
+    function dowOf(s) { const p = String(s).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]).getDay(); }
+    function buildLogIndex() {
+      const idx = {};
+      APP.dailyLogs.forEach(l => { idx[l.StudentID + '|' + formatCleanDate(l.Date)] = l; });
+      return idx;
+    }
+    function isLeaveCovered(studentId, d) {
+      return APP.leaves.some(l => l.StudentID === studentId && l.Status === 'Approved' && formatCleanDate(l.FromDate) <= d && d <= formatCleanDate(l.ToDate));
+    }
+    function isFineExemptDay(studentId, d, fs) {
+      if (fs.skipFriday && dowOf(d) === 5) return true;
+      return isLeaveCovered(studentId, d);
+    }
+    // Fine = day not recorded by (day + grace), or recorded after that deadline. Computed live, so it is always consistent on every device.
+    function getStudentFines(studentId, idx) {
+      const fs = getFineSettings();
+      const amount = Number(fs.amount) || 0;
+      const res = { items: [], waived: [], amount, total: 0, paid: 0, due: 0 };
+      if (!fs.startDate) return res;
+      idx = idx || buildLogIndex();
+      const grace = Number(fs.grace) || 0;
+      const last = addDaysStr(todayStr(), -(1 + grace));
+      const waivers = (APP.config && APP.config.fineWaivers) || {};
+      for (let d = fs.startDate; d <= last; d = addDaysStr(d, 1)) {
+        if (isFineExemptDay(studentId, d, fs)) continue;
+        const log = idx[studentId + '|' + d];
+        let reason = '';
+        if (!log) reason = 'Not recorded';
+        else if (log.Timestamp) {
+          const rec = formatCleanDate(log.Timestamp);
+          if (rec && rec > addDaysStr(d, grace)) reason = 'Recorded late (' + rec + ')';
+        }
+        if (!reason) continue;
+        if (waivers[studentId + '|' + d]) res.waived.push(d); else res.items.push({ date: d, reason });
+      }
+      res.total = res.items.length * amount;
+      res.paid = getFinePayments().filter(p => p.studentId === studentId).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+      res.due = Math.max(0, res.total - res.paid);
+      return res;
+    }
+    // Days still inside the grace window and not yet recorded (a warning for students)
+    function getPendingGraceDates(studentId, idx) {
+      const fs = getFineSettings();
+      const out = [];
+      if (!fs.startDate) return out;
+      const grace = Number(fs.grace) || 0;
+      const today = todayStr();
+      const y = addDaysStr(today, -1);
+      for (let d = addDaysStr(today, -grace); d <= y; d = addDaysStr(d, 1)) {
+        if (d < fs.startDate || isFineExemptDay(studentId, d, fs)) continue;
+        if (!idx[studentId + '|' + d]) out.push(d);
+      }
+      return out;
+    }
+    function fineSummaryText(id) {
+      if (!getFineSettings().startDate) return '';
+      const f = getStudentFines(id);
+      return `<p><b>Fine:</b> ₹${f.total} total • ₹${f.paid} paid • <b class="text-red-600">₹${f.due} due</b> (${f.items.length} day(s))</p>`;
+    }
+
+    function renderStudentFines() {
+      const el = document.getElementById('st-fine-section');
+      if (!el || !APP.user || APP.user.role !== 'student') return;
+      const fs = getFineSettings();
+      if (!fs.startDate) { el.className = 'hidden'; return; }
+      const st = APP.user.data;
+      const idx = buildLogIndex();
+      const f = getStudentFines(st.id, idx);
+      const pend = getPendingGraceDates(st.id, idx);
+      const grace = Number(fs.grace) || 0;
+      const pays = getFinePayments().filter(p => p.studentId === st.id);
+      el.className = `rounded-2xl p-4 border-2 shadow-sm space-y-2.5 ${f.due > 0 ? 'bg-red-50 border-red-200' : 'bg-emerald-50 border-emerald-200'}`;
+      el.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-extrabold uppercase ${f.due > 0 ? 'bg-red-600' : 'bg-emerald-600'} text-white px-2 py-0.5 rounded">Daily Routine Fine</span>
+            <h3 class="font-extrabold text-slate-900 text-sm mt-1">₹${fs.amount} per missed day • ${grace} extra day grace</h3>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] font-bold text-slate-500">Fine Due</div>
+            <div class="text-xl font-black ${f.due > 0 ? 'text-red-700' : 'text-emerald-700'}">₹${f.due}</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+          <div class="bg-white/80 rounded-lg p-2"><div class="text-slate-400 font-semibold">Missed Days</div><b class="text-sm text-slate-800">${f.items.length}</b></div>
+          <div class="bg-white/80 rounded-lg p-2"><div class="text-slate-400 font-semibold">Total Fine</div><b class="text-sm text-slate-800">₹${f.total}</b></div>
+          <div class="bg-white/80 rounded-lg p-2"><div class="text-slate-400 font-semibold">Paid</div><b class="text-sm text-emerald-700">₹${f.paid}</b></div>
+        </div>
+        ${pend.length ? `<div class="bg-amber-100 border border-amber-300 text-amber-900 rounded-lg p-2.5 text-[11px] font-semibold">⚠️ Not recorded yet: ${pend.join(', ')}. Select that date above and save before the end of ${addDaysStr(pend[pend.length - 1], grace)} to avoid the ₹${fs.amount} fine.</div>` : ''}
+        ${f.items.length ? `<details class="bg-white/80 rounded-lg p-2 text-[11px]"><summary class="font-bold text-slate-700 cursor-pointer">View fine dates (${f.items.length})</summary><div class="mt-1.5 space-y-1">${f.items.slice().reverse().map(i => `<div class="flex justify-between"><span>${i.date}</span><span class="text-slate-500">${i.reason}</span><b class="text-red-600">₹${f.amount}</b></div>`).join('')}</div></details>` : ''}
+        ${pays.length ? `<div class="text-[11px] text-slate-600">Payments: ${pays.map(p => `₹${p.amount} (${formatCleanDate(p.date)})`).join(' • ')}</div>` : ''}
+      `;
+    }
+
+    function renderUstadFines() {
+      const fs = getFineSettings();
+      const setV = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+      setV('fs-amount', fs.amount); setV('fs-grace', fs.grace); setV('fs-start', fs.startDate);
+      const sk = document.getElementById('fs-skipfri'); if (sk) sk.checked = !!fs.skipFriday;
+      const list = document.getElementById('ufine-list');
+      if (!list) return;
+      if (!fs.startDate) {
+        list.innerHTML = `<p class="text-slate-400 py-2">Fines are OFF. Set a Fine Start Date above and save to switch them on.</p>`;
+        document.getElementById('ufine-totals').innerHTML = '';
+      } else {
+        const idx = buildLogIndex();
+        const rows = APP.config.students.map(s => ({ s, f: getStudentFines(s.id, idx) }));
+        const tot = rows.reduce((a, r) => ({ total: a.total + r.f.total, paid: a.paid + r.f.paid, due: a.due + r.f.due }), { total: 0, paid: 0, due: 0 });
+        document.getElementById('ufine-totals').innerHTML = `
+          <span class="px-2.5 py-1 rounded-full bg-slate-100 font-bold text-slate-700">Total ₹${tot.total}</span>
+          <span class="px-2.5 py-1 rounded-full bg-emerald-100 font-bold text-emerald-800">Collected ₹${tot.paid}</span>
+          <span class="px-2.5 py-1 rounded-full bg-red-100 font-bold text-red-700">Pending ₹${tot.due}</span>`;
+        list.innerHTML = rows.sort((a, b) => b.f.due - a.f.due || b.f.total - a.f.total).map(({ s, f }) => `
+          <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-slate-800">${s.name} <span class="text-[10px] text-slate-400">${s.id} • ${s.batch}</span></div>
+              <div class="text-[11px] text-slate-500">${f.items.length} missed day(s) • Total ₹${f.total} • Paid ₹${f.paid}</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <b class="${f.due > 0 ? 'text-red-600' : 'text-emerald-700'} mr-1">Due ₹${f.due}</b>
+              <button type="button" onclick="showFineDetails('${s.id}')" class="px-2.5 py-1 bg-teal-50 text-brand font-bold rounded-lg border border-teal-200">Dates</button>
+              <button type="button" onclick="prefillFinePayment('${s.id}', ${f.due})" class="px-2.5 py-1 bg-emerald-100 text-emerald-800 font-bold rounded-lg">Pay</button>
+            </div>
+          </div>`).join('');
+      }
+      const pays = getFinePayments().slice().reverse();
+      document.getElementById('ufine-payments').innerHTML = pays.length ? pays.map(p => {
+        const st = APP.config.students.find(x => x.id === p.studentId);
+        return `<div class="flex items-center justify-between gap-2 p-2 bg-slate-50 rounded-lg border border-slate-100">
+          <span><b>${st ? st.name : p.studentId}</b> <span class="text-slate-400">• ${formatCleanDate(p.date)} • by ${p.by || 'Ustad'}</span></span>
+          <div class="flex items-center gap-1.5"><b class="text-emerald-700">₹${p.amount}</b>
+          <button type="button" onclick="deleteFinePayment('${p.id}')" class="px-2 py-0.5 bg-red-100 text-red-700 rounded font-bold text-[10px]">Del</button></div>
+        </div>`;
+      }).join('') : `<p class="text-slate-400">No fine payments recorded yet.</p>`;
+    }
+
+    function saveFineSettings(e) {
+      e.preventDefault();
+      APP.config.fineSettings = {
+        amount: Number(document.getElementById('fs-amount').value) || 0,
+        grace: Math.max(0, Number(document.getElementById('fs-grace').value) || 0),
+        startDate: document.getElementById('fs-start').value,
+        skipFriday: document.getElementById('fs-skipfri').checked
+      };
+      persistLocal();
+      apiCall({ action: 'syncConfig', config: APP.config });
+      renderUstadFines();
+      alert(APP.config.fineSettings.startDate ? 'Fine settings saved. Fines are now active!' : 'Fines switched OFF (no start date).');
+    }
+
+    function prefillFinePayment(id, due) {
+      document.getElementById('fp-student').value = id;
+      document.getElementById('fp-amount').value = due > 0 ? due : '';
+      document.getElementById('fp-amount').focus();
+    }
+
+    function recordFinePayment(e) {
+      e.preventDefault();
+      if (!APP.config.finePayments) APP.config.finePayments = [];
+      APP.config.finePayments.push({
+        id: 'FP_' + Date.now(),
+        studentId: document.getElementById('fp-student').value,
+        amount: Number(document.getElementById('fp-amount').value) || 0,
+        date: todayStr(),
+        by: APP.user.data.name
+      });
+      persistLocal();
+      apiCall({ action: 'syncConfig', config: APP.config });
+      document.getElementById('fp-amount').value = '';
+      renderUstadFines();
+      renderUstadStudents();
+      alert('Fine payment recorded!');
+    }
+
+    function deleteFinePayment(id) {
+      if (!confirm('Delete this fine payment entry?')) return;
+      APP.config.finePayments = getFinePayments().filter(p => p.id !== id);
+      persistLocal();
+      apiCall({ action: 'syncConfig', config: APP.config });
+      renderUstadFines();
+      renderUstadStudents();
+    }
+
+    function toggleFineWaiver(studentId, date) {
+      if (!APP.config.fineWaivers) APP.config.fineWaivers = {};
+      const key = studentId + '|' + date;
+      if (APP.config.fineWaivers[key]) delete APP.config.fineWaivers[key]; else APP.config.fineWaivers[key] = APP.user.data.name;
+      persistLocal();
+      apiCall({ action: 'syncConfig', config: APP.config });
+      showFineDetails(studentId);
+      renderUstadFines();
+      renderUstadStudents();
+    }
+
+    function showFineDetails(id) {
+      const s = APP.config.students.find(x => x.id === id);
+      if (!s) return;
+      const f = getStudentFines(id);
+      document.getElementById('st-detail-body').innerHTML = `
+        <div class="flex justify-between items-center border-b pb-2">
+          <h3 class="font-extrabold text-brand">Fine Dates — ${s.name} (${s.id})</h3>
+          <button onclick="document.getElementById('st-detail-modal').classList.add('hidden')" class="font-bold text-slate-400">✕</button>
+        </div>
+        <div class="text-xs font-bold text-slate-700">Total ₹${f.total} • Paid ₹${f.paid} • <span class="text-red-600">Due ₹${f.due}</span></div>
+        <div class="space-y-1.5 text-xs">
+          ${f.items.slice().reverse().map(i => `
+            <div class="flex items-center justify-between p-2 bg-red-50 rounded-lg border border-red-100">
+              <span><b>${i.date}</b> <span class="text-slate-500">${i.reason}</span></span>
+              <div class="flex items-center gap-1.5"><b class="text-red-600">₹${f.amount}</b>
+              <button type="button" onclick="toggleFineWaiver('${id}', '${i.date}')" class="px-2 py-0.5 bg-amber-100 text-amber-800 rounded font-bold text-[10px]">Waive</button></div>
+            </div>`).join('') || '<p class="text-slate-400">No fine dates.</p>'}
+          ${f.waived.length ? `<div class="pt-2 text-[11px] font-bold text-slate-500">Waived dates</div>` + f.waived.slice().reverse().map(d => `
+            <div class="flex items-center justify-between p-2 bg-slate-50 rounded-lg border border-slate-100">
+              <span><b>${d}</b> <span class="text-slate-400">waived</span></span>
+              <button type="button" onclick="toggleFineWaiver('${id}', '${d}')" class="px-2 py-0.5 bg-slate-200 text-slate-700 rounded font-bold text-[10px]">Restore</button>
+            </div>`).join('') : ''}
+        </div>
+      `;
+      document.getElementById('st-detail-modal').classList.remove('hidden');
     }
 
     // ================= INITIALIZE PWA & BOOT =================
