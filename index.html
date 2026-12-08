@@ -296,6 +296,11 @@
           <button type="submit" class="w-full bg-indigo-600 text-white text-xs font-bold py-2.5 rounded-lg hover:bg-indigo-700">Award / Deduct Club Points</button>
         </form>
 
+        <!-- LIBRARY CLUB DESK (Books register, issue & return) -->
+        <div id="library-club-desk" class="hidden pt-3 border-t border-indigo-200">
+          <div id="lib-desk-student" class="bg-white p-3.5 rounded-xl border border-indigo-100 space-y-3"></div>
+        </div>
+
         <!-- FINANCE CLUB SPECIAL DESK (Premium Members, Ledger & Digital Receipt) -->
         <div id="finance-club-desk" class="hidden pt-3 border-t border-indigo-200 space-y-3">
           <div class="flex items-center justify-between">
@@ -443,6 +448,12 @@
         </form>
       </div>
 
+      <!-- My Borrowed Library Books -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
+        <h3 class="font-extrabold text-slate-800 text-sm mb-2">📚 My Library Books (Borrowed)</h3>
+        <div id="prof-lib-books" class="space-y-2 text-xs"></div>
+      </div>
+
       <!-- Ustad Remarks & Class/Note Check History -->
       <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
         <h3 class="font-extrabold text-slate-800 text-sm mb-2">👨‍🏫 Ustads' Remarks & Note Completion Log</h3>
@@ -506,6 +517,7 @@
         <button onclick="switchUstadTab('leaves')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="leaves">Leaves, Notices & Fin</button>
         <button onclick="switchUstadTab('students')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="students">Students & Clubs</button>
         <button onclick="switchUstadTab('fines')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="fines">Fines</button>
+        <button onclick="switchUstadTab('library')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="library">Library</button>
         <button onclick="switchUstadTab('inst')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="inst">Institution Settings</button>
         <button onclick="switchUstadTab('settings')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="settings">Edit App & Timetable</button>
       </div>
@@ -957,6 +969,29 @@
         </form>
         <div id="ufine-payments" class="space-y-1.5 text-xs max-h-60 overflow-y-auto"></div>
       </div>
+
+      <!-- OTHER FINES (manual, any reason) -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-slate-800 text-sm">⚖️ Other Fines (Manual Entry)</h3>
+            <p class="text-[11px] text-slate-500">Record any other fine with a reason (late arrival, damage, discipline etc.). Students can see these in their Daily tab.</p>
+          </div>
+          <div id="of-totals" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+        </div>
+        <form onsubmit="submitOtherFine(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-3 rounded-xl">
+          <select id="of-student" required class="bg-white border border-slate-200 rounded-lg px-2.5 py-2 font-semibold"></select>
+          <input type="text" id="of-reason" required placeholder="Reason for fine" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
+          <input type="number" id="of-amount" required min="1" placeholder="Amount (₹)" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
+          <button type="submit" class="bg-red-600 text-white font-bold py-2 rounded-lg">Add Fine</button>
+        </form>
+        <div id="of-list" class="space-y-1.5 text-xs max-h-80 overflow-y-auto"></div>
+      </div>
+    </section>
+
+    <!-- USTAD TAB: LIBRARY (books register, issue & return) -->
+    <section id="ust-tab-library" class="hidden space-y-4">
+      <div id="lib-desk-ustad" class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3"></div>
     </section>
 
     <!-- USTAD TAB: INSTITUTION SETTINGS (name, place, contacts, logo) -->
@@ -1275,6 +1310,8 @@
       finance: JSON.parse(localStorage.getItem('icon_finance')) || [],
       premiumMembers: JSON.parse(localStorage.getItem('icon_prem_members')) || [],
       examResults: JSON.parse(localStorage.getItem('icon_exam_results')) || [],
+      libraryBooks: JSON.parse(localStorage.getItem('icon_lib_books')) || [],
+      otherFines: JSON.parse(localStorage.getItem('icon_other_fines')) || [],
       user: JSON.parse(sessionStorage.getItem('icon_user')) || null,
       lbCat: 'All',
       lbType: 'daily',
@@ -1313,6 +1350,8 @@
       localStorage.setItem('icon_finance', JSON.stringify(APP.finance));
       localStorage.setItem('icon_prem_members', JSON.stringify(APP.premiumMembers));
       localStorage.setItem('icon_exam_results', JSON.stringify(APP.examResults));
+      localStorage.setItem('icon_lib_books', JSON.stringify(APP.libraryBooks));
+      localStorage.setItem('icon_other_fines', JSON.stringify(APP.otherFines));
     }
 
     async function apiCall(payload) {
@@ -1351,6 +1390,8 @@
           APP.finance = json.data.finance || APP.finance || [];
           if (json.data.premiumMembers) APP.premiumMembers = json.data.premiumMembers;
           if (json.data.examResults) APP.examResults = json.data.examResults;
+          if (json.data.libraryBooks) APP.libraryBooks = json.data.libraryBooks;
+          if (json.data.otherFines) APP.otherFines = json.data.otherFines;
           persistLocal();
           applyBranding();
           if (APP.user) renderCurrentRole();
@@ -1552,6 +1593,10 @@
         const isFinanceLeader = myClubs.some(c => c.name.toLowerCase().includes('finance'));
         document.getElementById('finance-club-desk').classList.toggle('hidden', !isFinanceLeader);
         if (isFinanceLeader) renderFinanceDesk();
+
+        const isLibLeader = myClubs.some(c => c.name.toLowerCase().includes('library'));
+        document.getElementById('library-club-desk').classList.toggle('hidden', !isLibLeader);
+        if (isLibLeader) initLibraryDesk('student');
       } else {
         document.getElementById('club-leader-panel').classList.add('hidden');
       }
@@ -2206,6 +2251,7 @@
 
     // ================= PROFILE & REPORT CARD =================
     function renderStudentProfile() {
+      renderStudentLibraryBooks();
       const st = APP.user.data;
       const prof = (APP.config.profiles && APP.config.profiles[st.id]) || {};
       document.getElementById('prof-id').textContent = st.id;
@@ -2307,7 +2353,7 @@
       const pjBtn = document.getElementById('pj-submit-btn');
       if (pjBtn) pjBtn.textContent = `Publish Project (Assigned by ${APP.user.data.name})`;
       const stOpts = APP.config.students.map(s => `<option value="${s.id}">${s.id} - ${s.name} (${s.batch})</option>`).join('');
-      ['bg-student', 'cp-student', 'ulv-student', 'fp-student'].forEach(id => document.getElementById(id).innerHTML = stOpts);
+      ['bg-student', 'cp-student', 'ulv-student', 'fp-student', 'of-student'].forEach(id => document.getElementById(id).innerHTML = stOpts);
       onEvalBatchChange();
 
       const awards = calculate6MonthlyAwards();
@@ -2333,6 +2379,8 @@
       renderUstadClubsEditor();
       renderUstadStudents();
       renderUstadFines();
+      renderOtherFines();
+      initLibraryDesk('ustad');
       renderCfgDailyItems();
       renderCfgKithabs();
       renderCfgTimetable();
@@ -2354,7 +2402,7 @@
     }
 
     function switchUstadTab(tab) {
-      ['eval', 'exams', 'projects', 'comp', 'leaves', 'students', 'fines', 'inst', 'settings'].forEach(t => {
+      ['eval', 'exams', 'projects', 'comp', 'leaves', 'students', 'fines', 'library', 'inst', 'settings'].forEach(t => {
         document.getElementById(`ust-tab-${t}`).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.ust-tab-btn').forEach(b => {
@@ -3743,43 +3791,86 @@
       return out;
     }
     function fineSummaryText(id) {
-      if (!getFineSettings().startDate) return '';
-      const f = getStudentFines(id);
-      return `<p><b>Fine:</b> ₹${f.total} total • ₹${f.paid} paid • <b class="text-red-600">₹${f.due} due</b> (${f.items.length} day(s))</p>`;
+      let out = '';
+      if (getFineSettings().startDate) {
+        const f = getStudentFines(id);
+        out += `<p><b>Daily Fine:</b> ₹${f.total} total • ₹${f.paid} paid • <b class="text-red-600">₹${f.due} due</b> (${f.items.length} day(s))</p>`;
+      }
+      const o = getStudentOtherFines(id);
+      if (o.items.length) out += `<p><b>Other Fines:</b> ₹${o.total} total • ₹${o.paid} paid • <b class="text-red-600">₹${o.due} due</b> (${o.items.length})</p>`;
+      return out;
     }
 
     function renderStudentFines() {
       const el = document.getElementById('st-fine-section');
       if (!el || !APP.user || APP.user.role !== 'student') return;
       const fs = getFineSettings();
-      if (!fs.startDate) { el.className = 'hidden'; return; }
       const st = APP.user.data;
-      const idx = buildLogIndex();
-      const f = getStudentFines(st.id, idx);
-      const pend = getPendingGraceDates(st.id, idx);
-      const grace = Number(fs.grace) || 0;
-      const pays = getFinePayments().filter(p => p.studentId === st.id);
-      el.className = `rounded-2xl p-4 border-2 shadow-sm space-y-2.5 ${f.due > 0 ? 'bg-red-50 border-red-200' : 'bg-emerald-50 border-emerald-200'}`;
-      el.innerHTML = `
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="text-[10px] font-extrabold uppercase ${f.due > 0 ? 'bg-red-600' : 'bg-emerald-600'} text-white px-2 py-0.5 rounded">Daily Routine Fine</span>
-            <h3 class="font-extrabold text-slate-900 text-sm mt-1">₹${fs.amount} per missed day • ${grace} extra day grace</h3>
+      const of = getStudentOtherFines(st.id);
+      const dailyOn = !!fs.startDate;
+      if (!dailyOn && !of.items.length) { el.className = 'hidden'; return; }
+
+      let dailyHtml = '';
+      let dailyDue = 0;
+      if (dailyOn) {
+        const idx = buildLogIndex();
+        const f = getStudentFines(st.id, idx);
+        const pend = getPendingGraceDates(st.id, idx);
+        const grace = Number(fs.grace) || 0;
+        const pays = getFinePayments().filter(p => p.studentId === st.id);
+        dailyDue = f.due;
+        dailyHtml = `
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase ${f.due > 0 ? 'bg-red-600' : 'bg-emerald-600'} text-white px-2 py-0.5 rounded">Daily Routine Fine</span>
+              <h3 class="font-extrabold text-slate-900 text-sm mt-1">₹${fs.amount} per missed day • ${grace} extra day grace</h3>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] font-bold text-slate-500">Fine Due</div>
+              <div class="text-xl font-black ${f.due > 0 ? 'text-red-700' : 'text-emerald-700'}">₹${f.due}</div>
+            </div>
           </div>
-          <div class="text-right">
-            <div class="text-[10px] font-bold text-slate-500">Fine Due</div>
-            <div class="text-xl font-black ${f.due > 0 ? 'text-red-700' : 'text-emerald-700'}">₹${f.due}</div>
+          <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+            <div class="bg-white/80 rounded-lg p-2"><div class="text-slate-400 font-semibold">Missed Days</div><b class="text-sm text-slate-800">${f.items.length}</b></div>
+            <div class="bg-white/80 rounded-lg p-2"><div class="text-slate-400 font-semibold">Total Fine</div><b class="text-sm text-slate-800">₹${f.total}</b></div>
+            <div class="bg-white/80 rounded-lg p-2"><div class="text-slate-400 font-semibold">Paid</div><b class="text-sm text-emerald-700">₹${f.paid}</b></div>
           </div>
-        </div>
-        <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
-          <div class="bg-white/80 rounded-lg p-2"><div class="text-slate-400 font-semibold">Missed Days</div><b class="text-sm text-slate-800">${f.items.length}</b></div>
-          <div class="bg-white/80 rounded-lg p-2"><div class="text-slate-400 font-semibold">Total Fine</div><b class="text-sm text-slate-800">₹${f.total}</b></div>
-          <div class="bg-white/80 rounded-lg p-2"><div class="text-slate-400 font-semibold">Paid</div><b class="text-sm text-emerald-700">₹${f.paid}</b></div>
-        </div>
-        ${pend.length ? `<div class="bg-amber-100 border border-amber-300 text-amber-900 rounded-lg p-2.5 text-[11px] font-semibold">⚠️ Not recorded yet: ${pend.join(', ')}. Select that date above and save before the end of ${addDaysStr(pend[pend.length - 1], grace)} to avoid the ₹${fs.amount} fine.</div>` : ''}
-        ${f.items.length ? `<details class="bg-white/80 rounded-lg p-2 text-[11px]"><summary class="font-bold text-slate-700 cursor-pointer">View fine dates (${f.items.length})</summary><div class="mt-1.5 space-y-1">${f.items.slice().reverse().map(i => `<div class="flex justify-between"><span>${i.date}</span><span class="text-slate-500">${i.reason}</span><b class="text-red-600">₹${f.amount}</b></div>`).join('')}</div></details>` : ''}
-        ${pays.length ? `<div class="text-[11px] text-slate-600">Payments: ${pays.map(p => `₹${p.amount} (${formatCleanDate(p.date)})`).join(' • ')}</div>` : ''}
-      `;
+          ${pend.length ? `<div class="bg-amber-100 border border-amber-300 text-amber-900 rounded-lg p-2.5 text-[11px] font-semibold">⚠️ Not recorded yet: ${pend.join(', ')}. Select that date above and save before the end of ${addDaysStr(pend[pend.length - 1], grace)} to avoid the ₹${fs.amount} fine.</div>` : ''}
+          ${f.items.length ? `<details class="bg-white/80 rounded-lg p-2 text-[11px]"><summary class="font-bold text-slate-700 cursor-pointer">View fine dates (${f.items.length})</summary><div class="mt-1.5 space-y-1">${f.items.slice().reverse().map(i => `<div class="flex justify-between"><span>${i.date}</span><span class="text-slate-500">${i.reason}</span><b class="text-red-600">₹${f.amount}</b></div>`).join('')}</div></details>` : ''}
+          ${pays.length ? `<div class="text-[11px] text-slate-600">Payments: ${pays.map(p => `₹${p.amount} (${formatCleanDate(p.date)})`).join(' • ')}</div>` : ''}
+        </div>`;
+      }
+
+      let otherHtml = '';
+      if (of.items.length) {
+        otherHtml = `
+        <div class="${dailyOn ? 'pt-3 mt-3 border-t border-slate-300/60' : ''} space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase ${of.due > 0 ? 'bg-red-600' : 'bg-emerald-600'} text-white px-2 py-0.5 rounded">Other Fines</span>
+              <div class="text-[11px] text-slate-600 mt-1">Total ₹${of.total} • Paid ₹${of.paid}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] font-bold text-slate-500">Due</div>
+              <div class="text-lg font-black ${of.due > 0 ? 'text-red-700' : 'text-emerald-700'}">₹${of.due}</div>
+            </div>
+          </div>
+          <div class="space-y-1">
+            ${of.items.slice().reverse().map(x => {
+              const due = (Number(x.Amount) || 0) - (Number(x.Paid) || 0);
+              return `<div class="flex items-center justify-between gap-2 bg-white/80 rounded-lg p-2 text-[11px]">
+                <div class="min-w-0"><div class="font-bold text-slate-800">${libEsc(x.Reason)}</div><div class="text-[10px] text-slate-500">${formatCleanDate(x.Date)}${x.AddedBy ? ' • by ' + libEsc(x.AddedBy) : ''}</div></div>
+                <div class="text-right shrink-0"><b class="text-slate-800">₹${x.Amount}</b><div class="text-[10px] font-bold ${due <= 0 ? 'text-emerald-700' : 'text-red-600'}">${due <= 0 ? '✓ Paid' : (Number(x.Paid) > 0 ? 'Due ₹' + due : 'Unpaid')}</div></div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }
+
+      const totalDue = dailyDue + of.due;
+      el.className = `rounded-2xl p-4 border-2 shadow-sm ${totalDue > 0 ? 'bg-red-50 border-red-200' : 'bg-emerald-50 border-emerald-200'}`;
+      el.innerHTML = dailyHtml + otherHtml;
     }
 
     function renderUstadFines() {
@@ -3907,6 +3998,254 @@
         </div>
       `;
       document.getElementById('st-detail-modal').classList.remove('hidden');
+    }
+
+    // ================= OTHER FINES (MANUAL, USTAD) =================
+    function getStudentOtherFines(studentId) {
+      const items = (APP.otherFines || []).filter(x => x.StudentID === studentId);
+      const total = items.reduce((s, x) => s + (Number(x.Amount) || 0), 0);
+      const paid = items.reduce((s, x) => s + Math.min(Number(x.Paid) || 0, Number(x.Amount) || 0), 0);
+      return { items, total, paid, due: Math.max(0, total - paid) };
+    }
+    function saveOtherFineRow(row) {
+      persistLocal();
+      apiCall({ action: 'saveOtherFine', row });
+    }
+    function submitOtherFine(e) {
+      e.preventDefault();
+      const row = {
+        ID: 'OF_' + Date.now(),
+        StudentID: document.getElementById('of-student').value,
+        Date: todayStr(),
+        Reason: document.getElementById('of-reason').value.trim(),
+        Amount: Number(document.getElementById('of-amount').value) || 0,
+        Paid: 0,
+        AddedBy: APP.user.data.name
+      };
+      if (!row.Amount) return alert('Enter a valid amount!');
+      APP.otherFines.push(row);
+      saveOtherFineRow(row);
+      document.getElementById('of-reason').value = '';
+      document.getElementById('of-amount').value = '';
+      renderOtherFines();
+      renderUstadStudents();
+      alert('Fine recorded. Student can see it in their Daily tab.');
+    }
+    function payOtherFine(id) {
+      const x = APP.otherFines.find(f => f.ID === id);
+      if (!x) return;
+      const due = (Number(x.Amount) || 0) - (Number(x.Paid) || 0);
+      if (due <= 0) return;
+      const v = prompt('Amount received (₹):', String(due));
+      const n = Number(v);
+      if (!v || !n || n <= 0) return;
+      x.Paid = Math.min(Number(x.Amount) || 0, (Number(x.Paid) || 0) + n);
+      x.ReceivedBy = APP.user.data.name;
+      saveOtherFineRow(x);
+      renderOtherFines();
+      renderUstadStudents();
+    }
+    function deleteOtherFine(id) {
+      if (!confirm('Delete this fine entry?')) return;
+      APP.otherFines = APP.otherFines.filter(f => f.ID !== id);
+      persistLocal();
+      apiCall({ action: 'deleteOtherFine', id });
+      renderOtherFines();
+      renderUstadStudents();
+    }
+    function renderOtherFines() {
+      const list = document.getElementById('of-list');
+      if (!list) return;
+      const all = APP.otherFines || [];
+      const total = all.reduce((s, x) => s + (Number(x.Amount) || 0), 0);
+      const paid = all.reduce((s, x) => s + Math.min(Number(x.Paid) || 0, Number(x.Amount) || 0), 0);
+      document.getElementById('of-totals').innerHTML = `
+        <span class="px-2.5 py-1 rounded-full bg-slate-100 font-bold text-slate-700">Total ₹${total}</span>
+        <span class="px-2.5 py-1 rounded-full bg-emerald-100 font-bold text-emerald-800">Collected ₹${paid}</span>
+        <span class="px-2.5 py-1 rounded-full bg-red-100 font-bold text-red-700">Pending ₹${Math.max(0, total - paid)}</span>`;
+      list.innerHTML = all.length ? all.slice().reverse().map(x => {
+        const st = APP.config.students.find(s => s.id === x.StudentID);
+        const due = (Number(x.Amount) || 0) - (Number(x.Paid) || 0);
+        return `<div class="flex items-center justify-between gap-2 p-2 rounded-lg border ${due <= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-50 border-slate-100'}">
+          <div class="min-w-0">
+            <div class="font-bold text-slate-800">${libEsc(st ? st.name : x.StudentID)} <span class="text-[10px] font-normal text-slate-400">${libEsc(x.StudentID)} • ${formatCleanDate(x.Date)}</span></div>
+            <div class="text-[11px] text-slate-600">${libEsc(x.Reason)}${x.AddedBy ? ' • by ' + libEsc(x.AddedBy) : ''}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <div class="text-right mr-1"><b class="text-slate-800">₹${x.Amount}</b><div class="text-[10px] font-bold ${due <= 0 ? 'text-emerald-700' : 'text-red-600'}">${due <= 0 ? '✓ Paid' : 'Due ₹' + due}</div></div>
+            ${due > 0 ? `<button type="button" onclick="payOtherFine('${x.ID}')" class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded font-bold text-[10px]">Pay</button>` : ''}
+            <button type="button" onclick="deleteOtherFine('${x.ID}')" class="px-2 py-0.5 bg-red-100 text-red-700 rounded font-bold text-[10px]">Del</button>
+          </div>
+        </div>`;
+      }).join('') : `<p class="text-slate-400">No other fines recorded yet.</p>`;
+    }
+
+    // ================= LIBRARY BOOK REGISTER (LIBRARY LEADER + USTADS) =================
+    function libEsc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function libHistory(b) {
+      let h = [];
+      try { h = JSON.parse(b.HistoryJSON || '[]'); } catch (e) {}
+      return Array.isArray(h) ? h : [];
+    }
+    function libStudentName(id) {
+      const s = APP.config.students.find(x => x.id === id);
+      return s ? s.name : id;
+    }
+    function libSave(b) {
+      persistLocal();
+      apiCall({ action: 'saveLibBook', row: b });
+    }
+    function libraryDeskHTML(p) {
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h4 class="font-extrabold text-indigo-950 text-sm">📚 Library — Book Register & Issue Desk</h4>
+          <div id="${p}-lib-counts" class="flex gap-1.5 text-[11px] font-bold"></div>
+        </div>
+        <form onsubmit="addLibraryBook(event, '${p}')" class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <input type="text" id="${p}-lib-title" required placeholder="Book Title" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
+          <input type="text" id="${p}-lib-author" placeholder="Author" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
+          <input type="text" id="${p}-lib-cat" placeholder="Category / Shelf (optional)" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
+          <button type="submit" class="bg-indigo-600 text-white font-bold py-2 rounded-lg hover:bg-indigo-700">+ Add Book</button>
+        </form>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <select id="${p}-lib-issue-to" class="border border-slate-200 rounded-lg px-2.5 py-2 font-semibold bg-white"></select>
+          <input type="text" id="${p}-lib-search" oninput="renderLibraryList('${p}')" placeholder="Search title / author / student..." class="border border-slate-200 rounded-lg px-2.5 py-2" />
+          <select id="${p}-lib-filter" onchange="renderLibraryList('${p}')" class="border border-slate-200 rounded-lg px-2.5 py-2 font-bold bg-white">
+            <option value="ALL">All Books</option>
+            <option value="Available">Available Only</option>
+            <option value="Issued">Issued (Taken) Only</option>
+          </select>
+        </div>
+        <p class="text-[10px] text-slate-400">To issue a book: choose the student above, then tap <b>Issue</b> on the book.</p>
+        <div id="${p}-lib-list" class="space-y-1.5 text-xs max-h-96 overflow-y-auto"></div>`;
+    }
+    function initLibraryDesk(p) {
+      const box = document.getElementById('lib-desk-' + p);
+      if (!box) return;
+      if (!box.dataset.ready) { box.innerHTML = libraryDeskHTML(p); box.dataset.ready = '1'; }
+      const sel = document.getElementById(p + '-lib-issue-to');
+      const prev = sel.value;
+      sel.innerHTML = `<option value="">Issue to — select student</option>` + APP.config.students.map(s => `<option value="${s.id}">${s.id} - ${libEsc(s.name)} (${s.batch})</option>`).join('');
+      if (prev) sel.value = prev;
+      renderLibraryList(p);
+    }
+    function refreshLibraryDesks() {
+      ['student', 'ustad'].forEach(p => { if (document.getElementById(p + '-lib-list')) renderLibraryList(p); });
+    }
+    function addLibraryBook(e, p) {
+      e.preventDefault();
+      const title = document.getElementById(p + '-lib-title').value.trim();
+      if (!title) return;
+      const row = {
+        ID: 'LB_' + Date.now(),
+        Title: title,
+        Author: document.getElementById(p + '-lib-author').value.trim(),
+        Category: document.getElementById(p + '-lib-cat').value.trim(),
+        Status: 'Available',
+        IssuedTo: '',
+        IssuedDate: '',
+        HistoryJSON: '[]',
+        AddedBy: APP.user.data.name,
+        AddedDate: todayStr()
+      };
+      APP.libraryBooks.push(row);
+      libSave(row);
+      e.target.reset();
+      refreshLibraryDesks();
+    }
+    function issueLibraryBook(id, p) {
+      const b = APP.libraryBooks.find(x => x.ID === id);
+      if (!b || b.Status === 'Issued') return;
+      const sid = document.getElementById(p + '-lib-issue-to').value;
+      if (!sid) return alert('Select the student first (top dropdown), then tap Issue.');
+      b.Status = 'Issued';
+      b.IssuedTo = sid;
+      b.IssuedDate = todayStr();
+      const h = libHistory(b);
+      h.push({ studentId: sid, issued: todayStr(), returned: '', issuedBy: APP.user.data.name });
+      b.HistoryJSON = JSON.stringify(h);
+      libSave(b);
+      refreshLibraryDesks();
+    }
+    function returnLibraryBook(id) {
+      const b = APP.libraryBooks.find(x => x.ID === id);
+      if (!b || b.Status !== 'Issued') return;
+      const h = libHistory(b);
+      for (let i = h.length - 1; i >= 0; i--) {
+        if (!h[i].returned) { h[i].returned = todayStr(); break; }
+      }
+      b.HistoryJSON = JSON.stringify(h);
+      b.Status = 'Available';
+      b.IssuedTo = '';
+      b.IssuedDate = '';
+      libSave(b);
+      refreshLibraryDesks();
+    }
+    function deleteLibraryBook(id) {
+      const b = APP.libraryBooks.find(x => x.ID === id);
+      if (!b) return;
+      if (!confirm(`Delete "${b.Title}" from the library?`)) return;
+      APP.libraryBooks = APP.libraryBooks.filter(x => x.ID !== id);
+      persistLocal();
+      apiCall({ action: 'deleteLibBook', id });
+      refreshLibraryDesks();
+    }
+    function renderLibraryList(p) {
+      const list = document.getElementById(p + '-lib-list');
+      if (!list) return;
+      const books = APP.libraryBooks || [];
+      const q = (document.getElementById(p + '-lib-search').value || '').toLowerCase();
+      const f = document.getElementById(p + '-lib-filter').value;
+      const issuedN = books.filter(b => b.Status === 'Issued').length;
+      document.getElementById(p + '-lib-counts').innerHTML = `
+        <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Total ${books.length}</span>
+        <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Available ${books.length - issuedN}</span>
+        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Issued ${issuedN}</span>`;
+      const rows = books.filter(b => {
+        if (f !== 'ALL' && (b.Status === 'Issued' ? 'Issued' : 'Available') !== f) return false;
+        if (!q) return true;
+        const who = b.Status === 'Issued' ? libStudentName(b.IssuedTo) + ' ' + b.IssuedTo : '';
+        return [b.Title, b.Author, b.Category, who].join(' ').toLowerCase().includes(q);
+      }).slice().reverse();
+      list.innerHTML = rows.length ? rows.map(b => {
+        const issued = b.Status === 'Issued';
+        return `
+          <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border ${issued ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100'}">
+            <div class="flex-1 min-w-0">
+              <div class="font-bold text-slate-800">${libEsc(b.Title)} <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${issued ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${issued ? 'Issued' : 'Available'}</span></div>
+              <div class="text-[10px] text-slate-500">${libEsc(b.Author || 'Unknown author')}${b.Category ? ' • ' + libEsc(b.Category) : ''}</div>
+              ${issued ? `<div class="text-[11px] text-amber-900 mt-0.5">📌 Taken by <b>${libEsc(libStudentName(b.IssuedTo))}</b> (${libEsc(b.IssuedTo)}) on ${formatCleanDate(b.IssuedDate)}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${issued
+                ? `<button type="button" onclick="returnLibraryBook('${b.ID}')" class="px-2 py-1 bg-emerald-600 text-white rounded font-bold text-[10px]">Return</button>`
+                : `<button type="button" onclick="issueLibraryBook('${b.ID}', '${p}')" class="px-2 py-1 bg-indigo-600 text-white rounded font-bold text-[10px]">Issue</button>`}
+              <button type="button" onclick="deleteLibraryBook('${b.ID}')" class="px-2 py-1 bg-red-100 text-red-700 rounded font-bold text-[10px]">Del</button>
+            </div>
+          </div>`;
+      }).join('') : `<p class="text-slate-400 py-2">${books.length ? 'No books match.' : 'No books added to the library yet.'}</p>`;
+    }
+    function renderStudentLibraryBooks() {
+      const el = document.getElementById('prof-lib-books');
+      if (!el || !APP.user) return;
+      const id = APP.user.data.id;
+      const books = APP.libraryBooks || [];
+      const cur = books.filter(b => b.Status === 'Issued' && String(b.IssuedTo) === id);
+      const past = [];
+      books.forEach(b => libHistory(b).forEach(h => { if (h.studentId === id && h.returned) past.push({ title: b.Title, author: b.Author, issued: h.issued, returned: h.returned }); }));
+      past.sort((a, b) => String(b.returned).localeCompare(String(a.returned)));
+      el.innerHTML = (cur.length ? cur.map(b => `
+        <div class="flex items-center justify-between bg-amber-50 border border-amber-200 p-2.5 rounded-xl">
+          <div><div class="font-bold text-slate-800">${libEsc(b.Title)}</div><div class="text-[10px] text-slate-500">${libEsc(b.Author || '')} • Taken on ${formatCleanDate(b.IssuedDate)}</div></div>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">With you</span>
+        </div>`).join('') : `<p class="text-slate-400">You have no library books right now.</p>`)
+        + (past.length ? `<div class="pt-2 text-[10px] font-bold uppercase text-slate-400">Returned earlier</div>` + past.map(h => `
+        <div class="flex items-center justify-between bg-slate-50 p-2 rounded-xl">
+          <div><div class="font-semibold text-slate-700">${libEsc(h.title)}</div><div class="text-[10px] text-slate-500">${formatCleanDate(h.issued)} → ${formatCleanDate(h.returned)}</div></div>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Returned</span>
+        </div>`).join('') : '');
     }
 
     // ================= INITIALIZE PWA & BOOT =================
