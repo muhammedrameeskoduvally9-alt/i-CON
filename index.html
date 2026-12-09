@@ -140,6 +140,7 @@
       <!-- Assigned & Pending Projects Section with Student Submission -->
       <div id="st-projects-section" class="space-y-2.5"></div>
 
+      <div id="st-demerit-bar" class="hidden"></div>
       <!-- Daily Routine Fine Status -->
       <div id="st-fine-section" class="hidden"></div>
 
@@ -301,6 +302,11 @@
           <div id="lib-desk-student" class="bg-white p-3.5 rounded-xl border border-indigo-100 space-y-3"></div>
         </div>
 
+        <!-- GENERAL CONVENER DEMERIT DESK -->
+        <div id="demerit-club-desk" class="hidden pt-3 border-t border-indigo-200">
+          <div id="dem-desk-student" class="bg-white p-3.5 rounded-xl border border-indigo-100 space-y-3"></div>
+        </div>
+
         <!-- FINANCE CLUB SPECIAL DESK (Premium Members, Ledger & Digital Receipt) -->
         <div id="finance-club-desk" class="hidden pt-3 border-t border-indigo-200 space-y-3">
           <div class="flex items-center justify-between">
@@ -343,6 +349,15 @@
               <button type="button" onclick="addPremiumMemberRoster()" class="bg-amber-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-amber-700">+ Add</button>
             </div>
             <div id="fin-premium-list" class="space-y-1.5 text-xs max-h-60 overflow-y-auto"></div>
+          </div>
+
+          <!-- Pending Cash Fines (synced live) -->
+          <div class="bg-white p-3 rounded-xl border border-red-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="text-xs font-extrabold text-red-800">💸 Pending Cash Fines</div>
+              <span id="fin-pending-total" class="text-[11px] font-black bg-red-100 text-red-700 px-2 py-0.5 rounded-full">₹0</span>
+            </div>
+            <div id="fin-pending-fines" class="space-y-1.5 text-xs max-h-60 overflow-y-auto"></div>
           </div>
 
           <!-- Recent Finance Transactions with Receipt View -->
@@ -517,11 +532,15 @@
         <button onclick="switchUstadTab('leaves')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="leaves">Leaves, Notices & Fin</button>
         <button onclick="switchUstadTab('students')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="students">Students & Clubs</button>
         <button onclick="switchUstadTab('fines')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="fines">Fines</button>
+        <button onclick="switchUstadTab('demerit')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="demerit">Dark List</button>
         <button onclick="switchUstadTab('library')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="library">Library</button>
         <button onclick="switchUstadTab('inst')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="inst">Institution Settings</button>
         <button onclick="switchUstadTab('settings')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="settings">Edit App & Timetable</button>
       </div>
     </div>
+
+    <!-- ACTIVE RESTRICTIONS / DARK LIST BOARD -->
+    <div id="ust-dark-board" class="bg-white rounded-2xl p-4 border-2 border-rose-200 shadow-sm space-y-2"></div>
 
     <!-- USTAD TAB 1: DAILY CLASS, BATCH SUBJECT NOTE CHECK & BEHAVIOUR -->
     <section id="ust-tab-eval" class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -924,6 +943,15 @@
       </div>
     </section>
 
+    <!-- USTAD TAB: DEMERIT / DARK LIST -->
+    <section id="ust-tab-demerit" class="hidden space-y-4">
+      <div id="dem-desk-ustad" class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3"></div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-2">
+        <h4 class="font-extrabold text-slate-800 text-sm">📜 This Month's Demerit Log</h4>
+        <div id="ust-demerit-log" class="space-y-1.5 text-xs max-h-80 overflow-y-auto"></div>
+      </div>
+    </section>
+
     <!-- USTAD TAB: DAILY ROUTINE FINES -->
     <section id="ust-tab-fines" class="hidden space-y-4">
       <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3">
@@ -1091,6 +1119,24 @@
         <div id="cfg-daily-items" class="space-y-2 text-xs"></div>
       </div>
     </section>
+  </div>
+
+  <!-- BULK PASTE BOOKS MODAL -->
+  <div id="lib-bulk-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[88vh] overflow-y-auto p-5 space-y-3">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 class="font-extrabold text-brand text-base">📋 Bulk Paste Books</h3>
+        <button onclick="document.getElementById('lib-bulk-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-500">Paste rows copied from Excel / Google Sheets. Columns: <b>Book ID | Book Title | Author | Category | Language</b></p>
+      <textarea id="bulk-text" rows="6" class="w-full text-xs border border-slate-200 rounded-lg px-3 py-2 font-mono" placeholder="B001&#9;Riyadussalihin&#9;Imam Nawawi&#9;Hadith&#9;Arabic"></textarea>
+      <div class="flex gap-2">
+        <button type="button" onclick="parseBulkBooks()" class="flex-1 bg-brand text-white text-xs font-bold py-2.5 rounded-xl">Preview &amp; Validate</button>
+        <button type="button" id="bulk-save-btn" onclick="saveBulkBooks()" disabled class="flex-1 bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-xl disabled:opacity-40">Save Valid Rows</button>
+      </div>
+      <div id="bulk-summary" class="text-[11px] font-bold"></div>
+      <div id="bulk-preview" class="overflow-x-auto text-[11px]"></div>
+    </div>
   </div>
 
   <!-- TIMETABLE & KITHABUKAL MODAL -->
@@ -1312,6 +1358,8 @@
       examResults: JSON.parse(localStorage.getItem('icon_exam_results')) || [],
       libraryBooks: JSON.parse(localStorage.getItem('icon_lib_books')) || [],
       otherFines: JSON.parse(localStorage.getItem('icon_other_fines')) || [],
+      demeritLogs: JSON.parse(localStorage.getItem('icon_dem_logs')) || [],
+      demeritCarry: JSON.parse(localStorage.getItem('icon_dem_carry')) || [],
       user: JSON.parse(sessionStorage.getItem('icon_user')) || null,
       lbCat: 'All',
       lbType: 'daily',
@@ -1352,6 +1400,8 @@
       localStorage.setItem('icon_exam_results', JSON.stringify(APP.examResults));
       localStorage.setItem('icon_lib_books', JSON.stringify(APP.libraryBooks));
       localStorage.setItem('icon_other_fines', JSON.stringify(APP.otherFines));
+      localStorage.setItem('icon_dem_logs', JSON.stringify(APP.demeritLogs));
+      localStorage.setItem('icon_dem_carry', JSON.stringify(APP.demeritCarry));
     }
 
     async function apiCall(payload) {
@@ -1392,6 +1442,8 @@
           if (json.data.examResults) APP.examResults = json.data.examResults;
           if (json.data.libraryBooks) APP.libraryBooks = json.data.libraryBooks;
           if (json.data.otherFines) APP.otherFines = json.data.otherFines;
+          if (json.data.demeritLogs) APP.demeritLogs = json.data.demeritLogs;
+          if (json.data.demeritCarry) APP.demeritCarry = json.data.demeritCarry;
           persistLocal();
           applyBranding();
           if (APP.user) renderCurrentRole();
@@ -1579,6 +1631,7 @@
 
       renderStudentExamResults();
       renderStudentFines();
+      renderStudentDemeritBar();
       renderStudentProjectsSection();
       renderLeaderboards();
       fetchQuizWeeklyToppers(false);
@@ -1597,6 +1650,9 @@
         const isLibLeader = myClubs.some(c => c.name.toLowerCase().includes('library'));
         document.getElementById('library-club-desk').classList.toggle('hidden', !isLibLeader);
         if (isLibLeader) initLibraryDesk('student');
+        const isConvener = myClubs.some(c => c.name.toLowerCase().includes('convener'));
+        document.getElementById('demerit-club-desk').classList.toggle('hidden', !isConvener);
+        if (isConvener) initDemeritDesk('student');
       } else {
         document.getElementById('club-leader-panel').classList.add('hidden');
       }
@@ -2100,6 +2156,7 @@
     }
 
     function renderFinanceDesk() {
+      renderPendingCashFines();
       const monthInput = document.getElementById('fin-tick-month');
       if (monthInput && !monthInput.value) {
         monthInput.value = curMonthStr();
@@ -2205,6 +2262,7 @@
         Status: 'Pending',
         ReviewedBy: ''
       };
+      if (getDemeritState(st.id).leaveCut) { row.DemeritCut = 'Y'; row.CutHours = 12; row.Reason += ' [Demerit 60+: allowed leave reduced by 12 hrs]'; markLeaveCutUsed(st.id); }
       APP.leaves.push(row);
       persistLocal();
       apiCall({ action: 'saveLeave', row });
@@ -2381,6 +2439,7 @@
       renderUstadFines();
       renderOtherFines();
       initLibraryDesk('ustad');
+      renderDarkBoard(); initDemeritDesk('ustad'); renderDemeritLog();
       renderCfgDailyItems();
       renderCfgKithabs();
       renderCfgTimetable();
@@ -2402,7 +2461,7 @@
     }
 
     function switchUstadTab(tab) {
-      ['eval', 'exams', 'projects', 'comp', 'leaves', 'students', 'fines', 'library', 'inst', 'settings'].forEach(t => {
+      ['eval', 'exams', 'projects', 'comp', 'leaves', 'students', 'fines', 'library', 'demerit', 'inst', 'settings'].forEach(t => {
         document.getElementById(`ust-tab-${t}`).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.ust-tab-btn').forEach(b => {
@@ -3658,6 +3717,7 @@
         Status: document.getElementById('ulv-status').value,
         ReviewedBy: APP.user.data.name
       });
+      if (!existing && row.Status !== 'Rejected' && getDemeritState(row.StudentID).leaveCut) { applyLeaveCut(row); markLeaveCutUsed(row.StudentID); alert('Demerit 60+: leave shortened by 12 hours (return moved to ' + row.ToDate + ' ' + row.ToTime + ').'); }
       if (existing) { APP.leaves[APP.leaves.findIndex(x => x.ID === editId)] = row; } else { APP.leaves.push(row); }
       persistLocal();
       apiCall({ action: editId ? 'updateLeave' : 'addLeave', row });
@@ -4101,7 +4161,7 @@
       return `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h4 class="font-extrabold text-indigo-950 text-sm">📚 Library — Book Register & Issue Desk</h4>
-          <div id="${p}-lib-counts" class="flex gap-1.5 text-[11px] font-bold"></div>
+          <div class="flex flex-wrap items-center gap-2"><button type="button" onclick="openBulkBooks('${p}')" class="px-2.5 py-1 bg-teal-50 text-brand border border-teal-200 rounded-lg text-[11px] font-bold">📋 Bulk Paste Books</button><div id="${p}-lib-counts" class="flex gap-1.5 text-[11px] font-bold"></div></div>
         </div>
         <form onsubmit="addLibraryBook(event, '${p}')" class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
           <input type="text" id="${p}-lib-title" required placeholder="Book Title" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
@@ -4207,7 +4267,7 @@
         if (f !== 'ALL' && (b.Status === 'Issued' ? 'Issued' : 'Available') !== f) return false;
         if (!q) return true;
         const who = b.Status === 'Issued' ? libStudentName(b.IssuedTo) + ' ' + b.IssuedTo : '';
-        return [b.Title, b.Author, b.Category, who].join(' ').toLowerCase().includes(q);
+        return [b.Title, b.Author, b.Category, b.BookID, b.Language, who].join(' ').toLowerCase().includes(q);
       }).slice().reverse();
       list.innerHTML = rows.length ? rows.map(b => {
         const issued = b.Status === 'Issued';
@@ -4215,7 +4275,7 @@
           <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border ${issued ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100'}">
             <div class="flex-1 min-w-0">
               <div class="font-bold text-slate-800">${libEsc(b.Title)} <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${issued ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${issued ? 'Issued' : 'Available'}</span></div>
-              <div class="text-[10px] text-slate-500">${libEsc(b.Author || 'Unknown author')}${b.Category ? ' • ' + libEsc(b.Category) : ''}</div>
+              <div class="text-[10px] text-slate-500">${b.BookID ? '<b>' + libEsc(b.BookID) + '</b> • ' : ''}${libEsc(b.Author || 'Unknown author')}${b.Language ? ' • ' + libEsc(b.Language) : ''}${b.Category ? ' • ' + libEsc(b.Category) : ''}</div>
               ${issued ? `<div class="text-[11px] text-amber-900 mt-0.5">📌 Taken by <b>${libEsc(libStudentName(b.IssuedTo))}</b> (${libEsc(b.IssuedTo)}) on ${formatCleanDate(b.IssuedDate)}</div>` : ''}
             </div>
             <div class="flex items-center gap-1 shrink-0">
@@ -4246,6 +4306,303 @@
           <div><div class="font-semibold text-slate-700">${libEsc(h.title)}</div><div class="text-[10px] text-slate-500">${formatCleanDate(h.issued)} → ${formatCleanDate(h.returned)}</div></div>
           <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Returned</span>
         </div>`).join('') : '');
+    }
+
+
+    // ================= DEMERIT POINTS / DARK LIST =================
+    const DEM_TIERS = [
+      { p: 20, k: 'snack', ic: '🍵', en: 'No Evening Snack (3 days)', ml: 'ചായക്കടി 3 ദിവസം ഒഴിവ്' },
+      { p: 30, k: 'phone', ic: '📵', en: 'Phone Restricted', ml: 'ഫോൺ ഉപയോഗിക്കാൻ പറ്റില്ല' },
+      { p: 40, k: 'laptop', ic: '💻', en: 'Laptop Restricted', ml: 'ലാപ്ടോപ്പ് ഉപയോഗിക്കാൻ പറ്റില്ല' },
+      { p: 50, k: 'clean', ic: '🧹', en: '1 Week Cleaning Duty', ml: 'ഒരാഴ്ചത്തെ ക്ലീനിംഗ് ഡ്യൂട്ടി' },
+      { p: 60, k: 'leave', ic: '🏠', en: 'Half-Day Leave Cut', ml: 'നാട്ടിൽ പോകുമ്പോൾ അര ദിവസത്തിന്റെ കുറവ്' }
+    ];
+    function demLogsOf(sid) {
+      const ym = curMonthStr();
+      return (APP.demeritLogs || []).filter(l => l.StudentID === sid && formatCleanDate(l.Date).slice(0, 7) === ym)
+        .sort((a, b) => formatCleanDate(a.Date).localeCompare(formatCleanDate(b.Date)) || String(a.ID).localeCompare(String(b.ID)));
+    }
+    function getDemeritState(sid) {
+      const today = todayStr();
+      let cum = 0; const cross = {};
+      demLogsOf(sid).forEach(l => {
+        cum += Number(l.Points) || 0;
+        DEM_TIERS.forEach(t => { if (cum >= t.p && !cross[t.k]) cross[t.k] = formatCleanDate(l.Date); });
+      });
+      const carry = APP.demeritCarry || [];
+      const snackUntil = cross.snack ? addDaysStr(cross.snack, 3) : '';
+      let cleanUntil = cross.clean ? addDaysStr(cross.clean, 7) : '';
+      let cleanOn = !!cross.clean && today < cleanUntil;
+      carry.forEach(c => { if (c.studentId === sid && c.type === 'Cleaning' && c.start <= today && today < c.end) { cleanOn = true; if (c.end > cleanUntil) cleanUntil = c.end; } });
+      const usedThisMonth = APP.leaves.some(l => l.StudentID === sid && l.DemeritCut === 'Y' && formatCleanDate(l.FromDate).startsWith(curMonthStr()));
+      const carryCut = carry.some(c => c.studentId === sid && c.type === 'LeaveCut' && !c.used);
+      const next = DEM_TIERS.find(t => cum < t.p) || null;
+      return {
+        points: cum, cross, next, left: next ? next.p - cum : 0,
+        snack: { on: !!cross.snack && today < snackUntil, until: snackUntil },
+        phone: cum >= 30, laptop: cum >= 40,
+        clean: { on: cleanOn, until: cleanUntil },
+        leaveCut: (cum >= 60 && !usedThisMonth) || carryCut
+      };
+    }
+    function restrictionLabels(st) {
+      const o = [];
+      if (st.snack.on) o.push(Object.assign({ note: 'till ' + st.snack.until }, DEM_TIERS[0]));
+      if (st.phone) o.push(DEM_TIERS[1]);
+      if (st.laptop) o.push(DEM_TIERS[2]);
+      if (st.clean.on) o.push(Object.assign({ note: 'till ' + st.clean.until }, DEM_TIERS[3]));
+      if (st.leaveCut) o.push(DEM_TIERS[4]);
+      return o;
+    }
+    function deviceBlocked(sid, type) { const st = getDemeritState(sid); return type === 'phone' ? st.phone : st.laptop; }
+    function deviceCheck(type) {
+      const sid = document.getElementById('dk-student').value; if (!sid) return;
+      const nm = libStudentName(sid);
+      alert(deviceBlocked(sid, type) ? `🚫 ${nm}: ${type} issuance/approval BLOCKED (demerit restriction).` : `✅ ${nm}: ${type} can be issued.`);
+    }
+    function applyLeaveCut(row) {
+      const mk = (d, t) => new Date(d + 'T' + (t || '00:00') + ':00');
+      let e = new Date(mk(row.ToDate, row.ToTime).getTime() - 12 * 3600000);
+      const st = mk(row.FromDate, row.FromTime); if (e < st) e = st;
+      row.ToDate = `${e.getFullYear()}-${pad2(e.getMonth() + 1)}-${pad2(e.getDate())}`;
+      row.ToTime = pad2(e.getHours()) + ':' + pad2(e.getMinutes());
+      row.DemeritCut = 'Y'; row.CutHours = 12; row.Reason += ' [Demerit 60+: −12h leave cut]';
+    }
+    function markLeaveCutUsed(sid) {
+      let ch = false;
+      (APP.demeritCarry || []).forEach(c => { if (c.studentId === sid && c.type === 'LeaveCut' && !c.used) { c.used = true; ch = true; } });
+      if (ch) { persistLocal(); apiCall({ action: 'syncDemeritCarry', carry: APP.demeritCarry }); }
+    }
+    function renderStudentDemeritBar() {
+      const el = document.getElementById('st-demerit-bar');
+      if (!el || !APP.user || APP.user.role !== 'student') return;
+      const s = getDemeritState(APP.user.data.id), act = restrictionLabels(s), nx = s.next;
+      const pct = nx ? Math.min(100, Math.round(s.points / nx.p * 100)) : 100;
+      el.className = `rounded-2xl p-4 border-2 shadow-sm space-y-2 ${s.points >= 20 ? 'bg-red-50 border-red-200' : s.points > 0 ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200'}`;
+      el.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div><span class="text-[10px] font-extrabold uppercase bg-slate-800 text-white px-2 py-0.5 rounded">Demerit Status (${monthLabel(curMonthStr())})</span>
+          <div class="text-[11px] text-slate-600 mt-1">${nx ? `<b>${s.left}</b> more point(s) → ${nx.ic} <b>${nx.ml}</b>` : 'Highest tier reached'}</div></div>
+          <div class="text-2xl font-black ${s.points >= 20 ? 'text-red-700' : 'text-slate-800'}">${s.points}<span class="text-xs font-bold"> pts</span></div>
+        </div>
+        <div class="w-full h-2.5 bg-white rounded-full overflow-hidden border border-slate-200"><div class="h-full ${s.points >= 20 ? 'bg-red-500' : 'bg-amber-500'}" style="width:${pct}%"></div></div>
+        <div class="flex flex-wrap gap-1.5">${act.length ? act.map(a => `<span class="px-2 py-1 rounded-full bg-red-100 text-red-800 text-[11px] font-bold">${a.ic} ${a.ml}${a.note ? ' (' + a.note + ')' : ''}</span>`).join('') : '<span class="text-[11px] font-semibold text-emerald-700">✅ No active restrictions</span>'}</div>`;
+    }
+    function renderDarkBoard() {
+      const el = document.getElementById('ust-dark-board'); if (!el) return;
+      const rows = APP.config.students.map(s => ({ s, st: getDemeritState(s.id) })).filter(r => restrictionLabels(r.st).length);
+      const snack = rows.filter(r => r.st.snack.on);
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-extrabold text-rose-900 text-sm">🚫 Active Restrictions / Dark List Board</h3>
+          <span class="text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">${rows.length} student(s)</span>
+        </div>
+        ${snack.length ? `<div class="bg-amber-50 border border-amber-200 rounded-lg p-2 text-[11px] font-semibold text-amber-900">🍵 Today's snack list — NO snack: ${snack.map(r => libEsc(r.s.name) + ' (till ' + r.st.snack.until + ')').join(', ')}</div>` : ''}
+        <div class="space-y-1.5 text-xs max-h-64 overflow-y-auto">${rows.length ? rows.sort((a, b) => b.st.points - a.st.points).map(r => `
+          <div class="p-2 bg-slate-50 rounded-lg border border-slate-100">
+            <div class="flex items-center justify-between"><b class="text-slate-800">${libEsc(r.s.name)} <span class="text-[10px] font-normal text-slate-400">${r.s.id} • ${r.s.batch}</span></b><b class="text-red-600">${r.st.points} pts</b></div>
+            <div class="flex flex-wrap gap-1 mt-1">${restrictionLabels(r.st).map(a => `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-[10px] font-bold">${a.ic} ${a.ml}${a.note ? ' (' + a.note + ')' : ''}</span>`).join('')}</div>
+          </div>`).join('') : '<p class="text-slate-400">No active restrictions right now.</p>'}</div>
+        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 text-xs">
+          <span class="text-[10px] font-bold text-slate-400 uppercase">Device approval check</span>
+          <select id="dk-student" class="border border-slate-200 rounded-lg px-2 py-1 font-semibold max-w-[200px]"><option value="">Student…</option>${APP.config.students.map(s => `<option value="${s.id}">${s.id} - ${libEsc(s.name)}</option>`).join('')}</select>
+          <button type="button" onclick="deviceCheck('phone')" class="px-2.5 py-1 bg-slate-800 text-white rounded-lg font-bold">📱 Phone</button>
+          <button type="button" onclick="deviceCheck('laptop')" class="px-2.5 py-1 bg-slate-800 text-white rounded-lg font-bold">💻 Laptop</button>
+        </div>`;
+    }
+    function syncRestrictionSnapshot() {
+      const rows = [];
+      APP.config.students.forEach(s => { const st = getDemeritState(s.id), r = restrictionLabels(st); if (r.length) rows.push({ StudentID: s.id, Name: s.name, Points: st.points, Restrictions: r.map(x => x.en).join(' | '), UpdatedOn: todayStr() }); });
+      apiCall({ action: 'syncRestrictions', rows });
+    }
+    function demeritDeskHTML(p) {
+      const B = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2"><h4 class="font-extrabold text-rose-900 text-sm">⚠️ Quick Demerit Entry (Batch-wise)</h4><span class="text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">Dark List</span></div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <select id="${p}-dm-batch" onchange="renderDemeritStudents('${p}')" class="border border-slate-200 rounded-lg px-2.5 py-2 font-bold bg-white">${B.map(b => `<option>Batch ${b}</option>`).join('')}</select>
+          <select id="${p}-dm-reason" onchange="document.getElementById('${p}-dm-custom').classList.toggle('hidden', this.value.indexOf('custom')!==0)" class="border border-slate-200 rounded-lg px-2.5 py-2 font-semibold bg-white">
+            <option value="Late for Prayer / നിസ്കാരത്തിന് വൈകൽ|2">Late for Prayer / നിസ്കാരത്തിന് വൈകൽ (+2)</option>
+            <option value="Late/Absent for Tasbih / തസ്ബീഹിന് വൈകൽ|2">Late/Absent for Tasbih / തസ്ബീഹിന് വൈകൽ (+2)</option>
+            <option value="Untimely Sleeping / അസമയത്തുള്ള ഉറക്കം|3">Untimely Sleeping / അസമയത്തുള്ള ഉറക്കം (+3)</option>
+            <option value="custom|0">Custom Disciplinary Reason (+2 to +5)</option>
+          </select>
+          <button type="button" onclick="demeritSelectAll('${p}')" class="border border-slate-200 rounded-lg px-2.5 py-2 font-bold bg-slate-50">Select / Clear All</button>
+        </div>
+        <div id="${p}-dm-custom" class="hidden"><div class="grid grid-cols-3 gap-2 text-xs">
+          <input type="text" id="${p}-dm-ctext" placeholder="Custom reason" class="col-span-2 border border-slate-200 rounded-lg px-2.5 py-2" />
+          <select id="${p}-dm-cpts" class="border border-slate-200 rounded-lg px-2.5 py-2 font-bold"><option>2</option><option>3</option><option>4</option><option>5</option></select>
+        </div></div>
+        <div id="${p}-dm-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs max-h-64 overflow-y-auto"></div>
+        <button type="button" onclick="assignDemerit('${p}')" class="w-full bg-rose-600 text-white text-xs font-bold py-2.5 rounded-xl hover:bg-rose-700">Assign Demerit Points to Selected Students</button>`;
+    }
+    function initDemeritDesk(p) {
+      const box = document.getElementById('dem-desk-' + p); if (!box) return;
+      if (!box.dataset.ready) { box.innerHTML = demeritDeskHTML(p); box.dataset.ready = '1'; }
+      renderDemeritStudents(p);
+    }
+    function renderDemeritStudents(p) {
+      const b = document.getElementById(p + '-dm-batch').value;
+      document.getElementById(p + '-dm-list').innerHTML = APP.config.students.filter(s => s.batch === b).map(s => `
+        <label class="flex items-center justify-between gap-2 p-2 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer">
+          <span class="flex items-center gap-2"><input type="checkbox" name="${p}-dm-chk" value="${s.id}" class="w-4 h-4 accent-rose-600" /><span class="font-semibold text-slate-800">${libEsc(s.name)}</span></span>
+          <span class="text-[10px] font-bold text-rose-600">${getDemeritState(s.id).points} pts</span>
+        </label>`).join('') || '<p class="text-slate-400">No students in this batch.</p>';
+    }
+    function demeritSelectAll(p) {
+      const cbs = document.querySelectorAll(`input[name="${p}-dm-chk"]`);
+      const all = Array.from(cbs).every(c => c.checked);
+      cbs.forEach(c => c.checked = !all);
+    }
+    function assignDemerit(p) {
+      const ids = Array.from(document.querySelectorAll(`input[name="${p}-dm-chk"]:checked`)).map(c => c.value);
+      if (!ids.length) return alert('Select at least one student.');
+      let [reason, pts] = document.getElementById(p + '-dm-reason').value.split('|');
+      pts = Number(pts);
+      if (reason === 'custom') {
+        reason = document.getElementById(p + '-dm-ctext').value.trim();
+        pts = Number(document.getElementById(p + '-dm-cpts').value);
+        if (!reason) return alert('Enter the custom reason.');
+      }
+      const today = todayStr(), now = Date.now(), by = APP.user.data.name, msgs = [];
+      const rows = ids.map((sid, i) => {
+        const before = getDemeritState(sid).points;
+        const row = { ID: `DM_${now}_${i}_${sid}`, StudentID: sid, Date: today, Month: today.slice(0, 7), Points: pts, Reason: reason, Source: 'Manual', AddedBy: by, Timestamp: new Date().toISOString() };
+        APP.demeritLogs.push(row);
+        const after = getDemeritState(sid).points;
+        const crossed = DEM_TIERS.filter(t => before < t.p && after >= t.p);
+        if (crossed.length) msgs.push(`${libStudentName(sid)}: ${crossed.map(t => t.ml).join(', ')}`);
+        return row;
+      });
+      persistLocal();
+      apiCall({ action: 'addDemeritBatch', rows });
+      syncRestrictionSnapshot();
+      document.querySelectorAll(`input[name="${p}-dm-chk"]`).forEach(c => c.checked = false);
+      renderDemeritStudents(p); renderDarkBoard(); renderDemeritLog();
+      alert(`+${pts} demerit point(s) assigned to ${ids.length} student(s).` + (msgs.length ? '\n\n⚠️ New restrictions:\n' + msgs.join('\n') : ''));
+    }
+    function deleteDemerit(id) {
+      if (!confirm('Delete this demerit entry?')) return;
+      APP.demeritLogs = APP.demeritLogs.filter(l => l.ID !== id);
+      persistLocal(); apiCall({ action: 'deleteDemeritLog', id }); syncRestrictionSnapshot();
+      renderDemeritLog(); renderDarkBoard(); if (document.getElementById('ustad-dm-list')) renderDemeritStudents('ustad');
+    }
+    function renderDemeritLog() {
+      const el = document.getElementById('ust-demerit-log'); if (!el) return;
+      const ym = curMonthStr();
+      const list = (APP.demeritLogs || []).filter(l => formatCleanDate(l.Date).slice(0, 7) === ym).slice().reverse().slice(0, 80);
+      el.innerHTML = list.length ? list.map(l => `
+        <div class="flex items-center justify-between gap-2 p-2 bg-slate-50 rounded-lg border border-slate-100">
+          <div class="min-w-0"><b class="text-slate-800">${libEsc(libStudentName(l.StudentID))}</b> <span class="text-[10px] text-slate-400">${formatCleanDate(l.Date)} • ${libEsc(l.Source || '')}${l.AddedBy ? ' • ' + libEsc(l.AddedBy) : ''}</span><div class="text-[11px] text-slate-600 truncate">${libEsc(l.Reason)}</div></div>
+          <div class="flex items-center gap-1.5 shrink-0"><b class="text-red-600">+${l.Points}</b><button type="button" onclick="deleteDemerit('${l.ID}')" class="px-2 py-0.5 bg-red-100 text-red-700 rounded font-bold text-[10px]">Del</button></div>
+        </div>`).join('') : '<p class="text-slate-400">No demerit entries this month.</p>';
+    }
+
+    // ================= FINANCE LEADER: PENDING CASH FINES =================
+    function getPendingCashFines() {
+      const out = [];
+      (APP.otherFines || []).forEach(x => {
+        const due = (Number(x.Amount) || 0) - (Number(x.Paid) || 0);
+        if (due > 0) out.push({ kind: 'other', id: x.ID, sid: x.StudentID, reason: x.Reason, date: formatCleanDate(x.Date), amount: due });
+      });
+      if (getFineSettings().startDate) {
+        const idx = buildLogIndex();
+        APP.config.students.forEach(s => {
+          const f = getStudentFines(s.id, idx);
+          if (f.due > 0) out.push({ kind: 'daily', id: s.id, sid: s.id, reason: `Daily routine fine (${f.items.length} day(s))`, date: todayStr(), amount: f.due });
+        });
+      }
+      return out;
+    }
+    function renderPendingCashFines() {
+      const el = document.getElementById('fin-pending-fines'); if (!el) return;
+      const list = getPendingCashFines();
+      document.getElementById('fin-pending-total').textContent = '₹' + list.reduce((a, x) => a + x.amount, 0);
+      el.innerHTML = list.length ? list.map(x => `
+        <div class="flex items-center justify-between gap-2 p-2 bg-red-50 rounded-lg border border-red-100">
+          <div class="min-w-0"><div class="font-bold text-slate-800">${libEsc(libStudentName(x.sid))} <span class="text-[10px] font-normal text-slate-400">${libEsc(x.sid)} • ${x.date}</span></div><div class="text-[11px] text-slate-600">${libEsc(x.reason)}</div></div>
+          <div class="flex items-center gap-1.5 shrink-0"><b class="text-red-700">₹${x.amount}</b><button type="button" onclick="markFinePaid('${x.kind}','${x.id}')" class="px-2 py-1 bg-emerald-600 text-white rounded font-bold text-[10px]">Mark as Paid</button></div>
+        </div>`).join('') : '<p class="text-slate-400">No pending cash fines 🎉</p>';
+    }
+    function markFinePaid(kind, id) {
+      const item = getPendingCashFines().find(x => x.kind === kind && x.id === id);
+      if (!item) return;
+      if (!confirm(`Mark ₹${item.amount} as paid by ${libStudentName(item.sid)}?`)) return;
+      const by = APP.user ? APP.user.data.name : 'Finance Club';
+      if (kind === 'other') {
+        const x = APP.otherFines.find(f => f.ID === id);
+        x.Paid = Number(x.Amount) || 0; x.Status = 'Paid'; x.PaidDate = todayStr(); x.ReceivedBy = by;
+        saveOtherFineRow(x);
+      } else {
+        if (!APP.config.finePayments) APP.config.finePayments = [];
+        APP.config.finePayments.push({ id: 'FP_' + Date.now(), studentId: id, amount: item.amount, date: todayStr(), by });
+        persistLocal(); apiCall({ action: 'syncConfig', config: APP.config });
+      }
+      const tx = { ID: 'REC-' + Math.floor(100000 + Math.random() * 900000), Type: 'Income', MemberName: libStudentName(item.sid), Amount: item.amount, IsPremium: false, Purpose: 'Cash Fine: ' + item.reason, Date: todayStr(), RecordedBy: by, FineRef: id };
+      APP.finance.push(tx);
+      persistLocal(); apiCall({ action: 'addFinance', row: tx });
+      renderFinanceDesk();
+      if (document.getElementById('of-list')) { renderOtherFines(); renderUstadFines(); renderUstadFinanceOverview(); }
+      openDigitalReceipt(tx.ID);
+    }
+    setInterval(async () => {
+      const d = document.getElementById('finance-club-desk');
+      if (!APP.user || APP.user.role !== 'student' || !d || d.classList.contains('hidden') || !APP.apiUrl) return;
+      try {
+        const j = await (await fetch(APP.apiUrl + '?action=getAll')).json();
+        if (j.status === 'success' && j.data) {
+          if (j.data.otherFines) APP.otherFines = j.data.otherFines;
+          if (j.data.finance) APP.finance = j.data.finance;
+          if (j.data.config) APP.config = j.data.config;
+          if (j.data.dailyLogs) APP.dailyLogs = j.data.dailyLogs;
+          persistLocal(); renderFinanceDesk();
+        }
+      } catch (e) {}
+    }, 45000);
+
+    // ================= LIBRARY BULK PASTE =================
+    let BULK_ROWS = [], BULK_P = 'ustad';
+    function openBulkBooks(p) {
+      BULK_P = p; BULK_ROWS = [];
+      document.getElementById('bulk-text').value = '';
+      document.getElementById('bulk-preview').innerHTML = '';
+      document.getElementById('bulk-summary').textContent = '';
+      document.getElementById('bulk-save-btn').disabled = true;
+      document.getElementById('lib-bulk-modal').classList.remove('hidden');
+    }
+    function parseBulkBooks() {
+      const lines = document.getElementById('bulk-text').value.split(/\r?\n/).filter(l => l.trim());
+      const existing = new Set((APP.libraryBooks || []).map(b => String(b.BookID || '').trim().toLowerCase()).filter(Boolean));
+      const seen = new Set(); BULK_ROWS = [];
+      lines.forEach((ln, i) => {
+        const c = (ln.includes('\t') ? ln.split('\t') : ln.includes('|') ? ln.split('|') : ln.split(',')).map(x => x.trim());
+        if (i === 0 && /book\s*id/i.test(c[0])) return;
+        const r = { BookID: c[0] || '', Title: c[1] || '', Author: c[2] || '', Category: c[3] || '', Language: c[4] || '', status: 'ok' };
+        const k = r.BookID.toLowerCase();
+        if (!r.BookID) r.status = 'Missing Book ID';
+        else if (!r.Title) r.status = 'Missing title';
+        else if (existing.has(k)) r.status = 'Duplicate (already in library)';
+        else if (seen.has(k)) r.status = 'Duplicate (in pasted data)';
+        if (r.BookID) seen.add(k);
+        BULK_ROWS.push(r);
+      });
+      const ok = BULK_ROWS.filter(r => r.status === 'ok').length;
+      document.getElementById('bulk-summary').innerHTML = `<span class="text-emerald-700">${ok} valid</span> • <span class="text-red-600">${BULK_ROWS.length - ok} flagged (skipped)</span>`;
+      document.getElementById('bulk-preview').innerHTML = BULK_ROWS.length ? `<table class="w-full border-collapse border border-slate-200"><thead><tr class="bg-brand text-white"><th class="p-1.5 border">#</th><th class="p-1.5 border">Book ID</th><th class="p-1.5 border">Title</th><th class="p-1.5 border">Author</th><th class="p-1.5 border">Category</th><th class="p-1.5 border">Language</th><th class="p-1.5 border">Status</th></tr></thead><tbody>${BULK_ROWS.map((r, i) => `<tr class="${r.status === 'ok' ? '' : 'bg-red-50'}"><td class="p-1.5 border">${i + 1}</td><td class="p-1.5 border font-bold">${libEsc(r.BookID)}</td><td class="p-1.5 border">${libEsc(r.Title)}</td><td class="p-1.5 border">${libEsc(r.Author)}</td><td class="p-1.5 border">${libEsc(r.Category)}</td><td class="p-1.5 border">${libEsc(r.Language)}</td><td class="p-1.5 border font-bold ${r.status === 'ok' ? 'text-emerald-700' : 'text-red-600'}">${r.status === 'ok' ? '✓ OK' : r.status}</td></tr>`).join('')}</tbody></table>` : '<p class="text-slate-400">Nothing to preview.</p>';
+      const btn = document.getElementById('bulk-save-btn');
+      btn.disabled = !ok; btn.textContent = ok ? `Save ${ok} Valid Row(s)` : 'Save Valid Rows';
+    }
+    function saveBulkBooks() {
+      const valid = BULK_ROWS.filter(r => r.status === 'ok');
+      if (!valid.length) return;
+      const t = Date.now(), by = APP.user.data.name;
+      const rows = valid.map((r, i) => ({ ID: `LB_${t}_${i}`, BookID: r.BookID, Title: r.Title, Author: r.Author, Category: r.Category, Language: r.Language, Status: 'Available', IssuedTo: '', IssuedDate: '', HistoryJSON: '[]', AddedBy: by, AddedDate: todayStr() }));
+      APP.libraryBooks.push(...rows);
+      persistLocal();
+      apiCall({ action: 'bulkAddLibBook', rows });
+      document.getElementById('lib-bulk-modal').classList.add('hidden');
+      refreshLibraryDesks();
+      alert(`${rows.length} book(s) saved to the library in one batch.`);
     }
 
     // ================= INITIALIZE PWA & BOOT =================
