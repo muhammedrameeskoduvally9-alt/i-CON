@@ -141,6 +141,8 @@
       <div id="st-projects-section" class="space-y-2.5"></div>
 
       <div id="st-demerit-bar" class="hidden"></div>
+      <!-- Bonus Points & Next Reward -->
+      <div id="st-bonus-bar" class="hidden"></div>
       <!-- Daily Routine Fine Status -->
       <div id="st-fine-section" class="hidden"></div>
 
@@ -305,6 +307,11 @@
         <!-- GENERAL CONVENER DEMERIT DESK -->
         <div id="demerit-club-desk" class="hidden pt-3 border-t border-indigo-200">
           <div id="dem-desk-student" class="bg-white p-3.5 rounded-xl border border-indigo-100 space-y-3"></div>
+        </div>
+
+        <!-- GENERAL CONVENER BONUS DESK -->
+        <div id="bonus-club-desk" class="hidden pt-3 border-t border-indigo-200">
+          <div id="bon-desk-student" class="bg-white p-3.5 rounded-xl border border-indigo-100 space-y-3"></div>
         </div>
 
         <!-- FINANCE CLUB SPECIAL DESK (Premium Members, Ledger & Digital Receipt) -->
@@ -533,6 +540,7 @@
         <button onclick="switchUstadTab('students')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="students">Students & Clubs</button>
         <button onclick="switchUstadTab('fines')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="fines">Fines</button>
         <button onclick="switchUstadTab('demerit')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="demerit">Dark List</button>
+        <button onclick="switchUstadTab('bonus')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="bonus">Bonus & Rewards</button>
         <button onclick="switchUstadTab('library')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="library">Library</button>
         <button onclick="switchUstadTab('inst')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="inst">Institution Settings</button>
         <button onclick="switchUstadTab('settings')" class="ust-tab-btn px-3 py-1.5 rounded-lg bg-white/10 text-white" data-utab="settings">Edit App & Timetable</button>
@@ -541,6 +549,9 @@
 
     <!-- ACTIVE RESTRICTIONS / DARK LIST BOARD -->
     <div id="ust-dark-board" class="bg-white rounded-2xl p-4 border-2 border-rose-200 shadow-sm space-y-2"></div>
+
+    <!-- REWARD UNLOCKED ALERT BOARD -->
+    <div id="ust-reward-board" class="hidden"></div>
 
     <!-- USTAD TAB 1: DAILY CLASS, BATCH SUBJECT NOTE CHECK & BEHAVIOUR -->
     <section id="ust-tab-eval" class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -952,6 +963,23 @@
       </div>
     </section>
 
+    <!-- USTAD TAB: BONUS POINTS & MILESTONE REWARDS -->
+    <section id="ust-tab-bonus" class="hidden space-y-4">
+      <div id="bon-desk-ustad" class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3"></div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-2">
+        <h4 class="font-extrabold text-slate-800 text-sm">📖 Library Book Summary Approvals (+5 Bonus on approval)</h4>
+        <div id="ust-book-approvals" class="space-y-1.5 text-xs max-h-80 overflow-y-auto"></div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-2">
+        <h4 class="font-extrabold text-slate-800 text-sm">🎁 Rewards Delivered / Claimed</h4>
+        <div id="ust-reward-history" class="space-y-1.5 text-xs max-h-60 overflow-y-auto"></div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-2">
+        <h4 class="font-extrabold text-slate-800 text-sm">📜 Bonus Points Log (Cumulative)</h4>
+        <div id="ust-bonus-log" class="space-y-1.5 text-xs max-h-80 overflow-y-auto"></div>
+      </div>
+    </section>
+
     <!-- USTAD TAB: DAILY ROUTINE FINES -->
     <section id="ust-tab-fines" class="hidden space-y-4">
       <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3">
@@ -1360,6 +1388,8 @@
       otherFines: JSON.parse(localStorage.getItem('icon_other_fines')) || [],
       demeritLogs: JSON.parse(localStorage.getItem('icon_dem_logs')) || [],
       demeritCarry: JSON.parse(localStorage.getItem('icon_dem_carry')) || [],
+      bonusLogs: JSON.parse(localStorage.getItem('icon_bonus_logs')) || [],
+      rewardClaims: JSON.parse(localStorage.getItem('icon_reward_claims')) || [],
       user: JSON.parse(sessionStorage.getItem('icon_user')) || null,
       lbCat: 'All',
       lbType: 'daily',
@@ -1402,6 +1432,8 @@
       localStorage.setItem('icon_other_fines', JSON.stringify(APP.otherFines));
       localStorage.setItem('icon_dem_logs', JSON.stringify(APP.demeritLogs));
       localStorage.setItem('icon_dem_carry', JSON.stringify(APP.demeritCarry));
+      localStorage.setItem('icon_bonus_logs', JSON.stringify(APP.bonusLogs));
+      localStorage.setItem('icon_reward_claims', JSON.stringify(APP.rewardClaims));
     }
 
     async function apiCall(payload) {
@@ -1444,6 +1476,8 @@
           if (json.data.otherFines) APP.otherFines = json.data.otherFines;
           if (json.data.demeritLogs) APP.demeritLogs = json.data.demeritLogs;
           if (json.data.demeritCarry) APP.demeritCarry = json.data.demeritCarry;
+          if (json.data.bonusLogs) APP.bonusLogs = json.data.bonusLogs;
+          if (json.data.rewardClaims) APP.rewardClaims = json.data.rewardClaims;
           persistLocal();
           applyBranding();
           if (APP.user) renderCurrentRole();
@@ -1632,6 +1666,7 @@
       renderStudentExamResults();
       renderStudentFines();
       renderStudentDemeritBar();
+      renderStudentBonusBar();
       renderStudentProjectsSection();
       renderLeaderboards();
       fetchQuizWeeklyToppers(false);
@@ -1653,6 +1688,8 @@
         const isConvener = myClubs.some(c => c.name.toLowerCase().includes('convener'));
         document.getElementById('demerit-club-desk').classList.toggle('hidden', !isConvener);
         if (isConvener) initDemeritDesk('student');
+        document.getElementById('bonus-club-desk').classList.toggle('hidden', !isConvener);
+        if (isConvener) initBonusDesk('student');
       } else {
         document.getElementById('club-leader-panel').classList.add('hidden');
       }
@@ -2240,6 +2277,7 @@
         BookTitle: document.getElementById('bk-title').value,
         Author: document.getElementById('bk-author').value,
         Summary: document.getElementById('bk-summary').value,
+        Status: 'Pending',
         Date: todayStr()
       };
       APP.books.push(row);
@@ -2275,6 +2313,7 @@
       if (!confirm('Delete this book note?')) return;
       APP.books = APP.books.filter(b => b.ID !== id);
       persistLocal();
+      if ((APP.bonusLogs || []).some(l => l.ID === 'BN_BOOK_' + id)) { APP.bonusLogs = APP.bonusLogs.filter(l => l.ID !== 'BN_BOOK_' + id); persistLocal(); apiCall({ action: 'deleteBonusLog', id: 'BN_BOOK_' + id }); }
       apiCall({ action: 'deleteBook', id });
       renderStudentActivities();
     }
@@ -2293,7 +2332,7 @@
       const myBooks = APP.books.filter(b => b.StudentID === st.id);
       document.getElementById('my-books-list').innerHTML = myBooks.map(b => `
         <div class="bg-slate-50 p-2.5 rounded-xl">
-          <div class="font-bold text-slate-800">${b.BookTitle} <span class="font-normal text-slate-500">by ${b.Author || 'Unknown'} • ${formatCleanDate(b.Date)}</span> <button type="button" onclick="deleteBookLog('${b.ID}')" class="ml-1 text-red-600 font-bold text-[10px]">Del</button></div>
+          <div class="font-bold text-slate-800">${b.BookTitle} <span class="font-normal text-slate-500">by ${b.Author || 'Unknown'} • ${formatCleanDate(b.Date)}</span> ${bookStatusBadge(b)} <button type="button" onclick="deleteBookLog('${b.ID}')" class="ml-1 text-red-600 font-bold text-[10px]">Del</button></div>
           <p class="text-slate-600 mt-0.5">${b.Summary}</p>
         </div>
       `).join('');
@@ -2440,6 +2479,7 @@
       renderOtherFines();
       initLibraryDesk('ustad');
       renderDarkBoard(); initDemeritDesk('ustad'); renderDemeritLog();
+      initBonusDesk('ustad'); refreshBonusViews();
       renderCfgDailyItems();
       renderCfgKithabs();
       renderCfgTimetable();
@@ -2461,7 +2501,7 @@
     }
 
     function switchUstadTab(tab) {
-      ['eval', 'exams', 'projects', 'comp', 'leaves', 'students', 'fines', 'library', 'demerit', 'inst', 'settings'].forEach(t => {
+      ['eval', 'exams', 'projects', 'comp', 'leaves', 'students', 'fines', 'library', 'demerit', 'bonus', 'inst', 'settings'].forEach(t => {
         document.getElementById(`ust-tab-${t}`).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.ust-tab-btn').forEach(b => {
@@ -2657,6 +2697,7 @@
       }
       proj.CompletedByJSON = JSON.stringify(done);
       proj.ApprovalsJSON = JSON.stringify(approvals);
+      applyProjectBonus(proj, studentId, done.includes(studentId));
       persistLocal();
       apiCall({ action: 'saveProject', row: proj });
       renderUstadProjects();
@@ -4603,6 +4644,245 @@
       document.getElementById('lib-bulk-modal').classList.add('hidden');
       refreshLibraryDesks();
       alert(`${rows.length} book(s) saved to the library in one batch.`);
+    }
+
+    // ================= BONUS POINTS & MILESTONE REWARDS =================
+    const BONUS_TIERS = [
+      { p: 10, ic: '💵', en: '₹10 Cash Reward' },
+      { p: 30, ic: '💵', en: '₹20 Cash Reward' },
+      { p: 40, ic: '💵', en: '₹30 Cash Reward' },
+      { p: 60, ic: '💵', en: '₹40 Cash Reward' },
+      { p: 80, ic: '💵', en: '₹60 Cash Reward' },
+      { p: 100, ic: '🌯', en: 'Shawarma with Coffee' },
+      { p: 150, ic: '🕌', en: 'Markaz Knowledge City (Special Trip / 1-Day Stay)' }
+    ];
+    function getBonusTotal(sid) {
+      return (APP.bonusLogs || []).filter(l => String(l.StudentID) === String(sid)).reduce((s, l) => s + (Number(l.Points) || 0), 0);
+    }
+    function isRewardDelivered(sid, p) {
+      return (APP.rewardClaims || []).some(c => String(c.StudentID) === String(sid) && String(c.Milestone) === String(p) && c.Status === 'Delivered');
+    }
+    function getBonusState(sid) {
+      const total = getBonusTotal(sid);
+      const unlocked = BONUS_TIERS.filter(t => total >= t.p);
+      const pending = unlocked.filter(t => !isRewardDelivered(sid, t.p));
+      const next = BONUS_TIERS.find(t => total < t.p) || null;
+      const prev = unlocked.length ? unlocked[unlocked.length - 1].p : 0;
+      const pct = next ? Math.max(0, Math.min(100, Math.round((total - prev) / (next.p - prev) * 100))) : 100;
+      return { total, unlocked, pending, next, left: next ? next.p - total : 0, pct };
+    }
+    function bookStatusBadge(b) {
+      if (b.Status === 'Approved') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">✓ Approved (+5 bonus)</span>';
+      if (b.Status === 'Pending') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">⏳ Awaiting Ustad approval</span>';
+      if (b.Status === 'Rejected') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-800">Rejected</span>';
+      return '';
+    }
+    function newBonusRow(sid, pts, reason, source, id) {
+      return { ID: id, StudentID: sid, Date: todayStr(), Month: curMonthStr(), Points: pts, Reason: reason, Source: source, AddedBy: APP.user ? APP.user.data.name : 'System', Timestamp: new Date().toISOString() };
+    }
+    function renderStudentBonusBar() {
+      const el = document.getElementById('st-bonus-bar');
+      if (!el || !APP.user || APP.user.role !== 'student') return;
+      const id = APP.user.data.id, s = getBonusState(id);
+      el.className = 'rounded-2xl p-4 border-2 shadow-sm space-y-2 bg-yellow-50 border-yellow-200';
+      el.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div><span class="text-[10px] font-extrabold uppercase bg-yellow-600 text-white px-2 py-0.5 rounded">Bonus Points & Rewards</span>
+          <div class="text-[11px] text-slate-600 mt-1">${s.next ? `<b>${s.left}</b> more point(s) → ${s.next.ic} <b>${libEsc(s.next.en)}</b>` : '🎉 All reward tiers unlocked!'}</div></div>
+          <div class="text-2xl font-black text-yellow-700">${s.total}<span class="text-xs font-bold"> pts</span></div>
+        </div>
+        <div class="w-full h-2.5 bg-white rounded-full overflow-hidden border border-yellow-200"><div class="h-full bg-yellow-500" style="width:${s.pct}%"></div></div>
+        <div class="flex flex-wrap gap-1.5">${BONUS_TIERS.map(t => {
+          const un = s.total >= t.p, dl = isRewardDelivered(id, t.p);
+          return `<span class="px-2 py-1 rounded-full text-[10px] font-bold ${dl ? 'bg-emerald-100 text-emerald-800' : un ? 'bg-yellow-200 text-yellow-900' : 'bg-white text-slate-400 border border-slate-200'}">${t.ic} ${t.p}${dl ? ' ✓ Delivered' : un ? ' 🔓 Unlocked' : ''}</span>`;
+        }).join('')}</div>
+        ${s.pending.length ? `<div class="bg-amber-100 border border-amber-300 text-amber-900 rounded-lg p-2.5 text-[11px] font-semibold">🎁 Reward unlocked: ${s.pending.map(t => libEsc(t.en)).join(', ')}. Meet your Ustad to claim it.</div>` : ''}`;
+    }
+    function bonusDeskHTML(p) {
+      const B = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2"><h4 class="font-extrabold text-yellow-900 text-sm">⭐ Quick Bonus Entry (Batch-wise)</h4><span class="text-[10px] font-bold text-yellow-800 bg-yellow-50 px-2 py-0.5 rounded-full">Cumulative Bonus</span></div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <select id="${p}-bn-batch" onchange="renderBonusStudents('${p}')" class="border border-slate-200 rounded-lg px-2.5 py-2 font-bold bg-white">${B.map(b => `<option>Batch ${b}</option>`).join('')}</select>
+          <select id="${p}-bn-reason" onchange="document.getElementById('${p}-bn-custom').classList.toggle('hidden', this.value.indexOf('custom')!==0)" class="border border-slate-200 rounded-lg px-2.5 py-2 font-semibold bg-white">
+            <option value="7-Day Prayer Punctuality Streak / നിസ്കാര കൃത്യനിഷ്ഠ|5">7-Day Prayer Punctuality Streak / നിസ്കാര കൃത്യനിഷ്ഠ (+5)</option>
+            <option value="7-Day Tasbih Punctuality Streak / തസ്ബീഹ് കൃത്യനിഷ്ഠ|3">7-Day Tasbih Punctuality Streak / തസ്ബീഹ് കൃത്യനിഷ്ഠ (+3)</option>
+            <option value="Speech / Debate / Literary Excellence|5">Speech / Debate / Literary Excellence (+5)</option>
+            <option value="Exemplary Discipline & Cleanliness|3">Exemplary Discipline & Cleanliness (+3)</option>
+            <option value="Volunteering / Helping Peers|5">Volunteering / Helping Peers (+5)</option>
+            <option value="Ustad's Special Appreciation|10">Ustad's Special Appreciation (+10)</option>
+            <option value="custom|0">Custom Bonus (reason + points)</option>
+          </select>
+          <button type="button" onclick="bonusSelectAll('${p}')" class="border border-slate-200 rounded-lg px-2.5 py-2 font-bold bg-slate-50">Select / Clear All</button>
+        </div>
+        <div id="${p}-bn-custom" class="hidden"><div class="grid grid-cols-3 gap-2 text-xs">
+          <input type="text" id="${p}-bn-ctext" placeholder="Custom reason" class="col-span-2 border border-slate-200 rounded-lg px-2.5 py-2" />
+          <input type="number" id="${p}-bn-cpts" min="1" max="50" value="5" class="border border-slate-200 rounded-lg px-2.5 py-2 font-bold" />
+        </div></div>
+        <div id="${p}-bn-list" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs max-h-64 overflow-y-auto"></div>
+        <button type="button" onclick="assignBonus('${p}')" class="w-full bg-yellow-600 text-white text-xs font-bold py-2.5 rounded-xl hover:bg-yellow-700">Award Bonus Points to Selected Students</button>`;
+    }
+    function initBonusDesk(p) {
+      const box = document.getElementById('bon-desk-' + p); if (!box) return;
+      if (!box.dataset.ready) { box.innerHTML = bonusDeskHTML(p); box.dataset.ready = '1'; }
+      renderBonusStudents(p);
+    }
+    function renderBonusStudents(p) {
+      const sel = document.getElementById(p + '-bn-batch'); if (!sel) return;
+      document.getElementById(p + '-bn-list').innerHTML = APP.config.students.filter(s => s.batch === sel.value).map(s => `
+        <label class="flex items-center justify-between gap-2 p-2 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer">
+          <span class="flex items-center gap-2"><input type="checkbox" name="${p}-bn-chk" value="${s.id}" class="w-4 h-4 accent-yellow-600" /><span class="font-semibold text-slate-800">${libEsc(s.name)}</span></span>
+          <span class="text-[10px] font-bold text-yellow-700">${getBonusTotal(s.id)} pts</span>
+        </label>`).join('') || '<p class="text-slate-400">No students in this batch.</p>';
+    }
+    function bonusSelectAll(p) {
+      const cbs = document.querySelectorAll(`input[name="${p}-bn-chk"]`);
+      const all = Array.from(cbs).every(c => c.checked);
+      cbs.forEach(c => c.checked = !all);
+    }
+    function assignBonus(p) {
+      const ids = Array.from(document.querySelectorAll(`input[name="${p}-bn-chk"]:checked`)).map(c => c.value);
+      if (!ids.length) return alert('Select at least one student.');
+      let [reason, pts] = document.getElementById(p + '-bn-reason').value.split('|');
+      pts = Number(pts);
+      if (reason === 'custom') {
+        reason = document.getElementById(p + '-bn-ctext').value.trim();
+        pts = Number(document.getElementById(p + '-bn-cpts').value);
+        if (!reason) return alert('Enter the custom reason.');
+        if (!(pts > 0)) return alert('Enter valid bonus points (1 or more).');
+      }
+      const now = Date.now(), msgs = [];
+      const rows = ids.map((sid, i) => {
+        const before = getBonusTotal(sid);
+        const row = newBonusRow(sid, pts, reason, 'Manual', `BN_${now}_${i}_${sid}`);
+        APP.bonusLogs.push(row);
+        const after = getBonusTotal(sid);
+        const crossed = BONUS_TIERS.filter(t => before < t.p && after >= t.p);
+        if (crossed.length) msgs.push(`${libStudentName(sid)}: ${crossed.map(t => t.en).join(', ')}`);
+        return row;
+      });
+      persistLocal();
+      apiCall({ action: 'addBonusBatch', rows });
+      document.querySelectorAll(`input[name="${p}-bn-chk"]`).forEach(c => c.checked = false);
+      refreshBonusViews();
+      alert(`+${pts} bonus point(s) awarded to ${ids.length} student(s).` + (msgs.length ? '\n\n🎁 Reward Unlocked:\n' + msgs.join('\n') : ''));
+    }
+    function applyProjectBonus(proj, sid, nowDone) {
+      const bid = `BN_PROJ_${proj.ID}_${sid}`;
+      const exists = (APP.bonusLogs || []).some(l => l.ID === bid);
+      if (nowDone) {
+        const due = formatCleanDate(proj.DueDate);
+        if (!exists && due && dowOf(due) === 3 && todayStr() <= due) {
+          const row = newBonusRow(sid, 3, 'On-time Wednesday project/note approval: ' + proj.Title, 'ProjectAuto', bid);
+          APP.bonusLogs.push(row);
+          apiCall({ action: 'saveBonusLog', row });
+        }
+      } else if (exists) {
+        APP.bonusLogs = APP.bonusLogs.filter(l => l.ID !== bid);
+        apiCall({ action: 'deleteBonusLog', id: bid });
+      }
+      persistLocal();
+    }
+    function approveBookSummary(id) {
+      const b = APP.books.find(x => x.ID === id); if (!b) return;
+      const before = getBonusTotal(b.StudentID);
+      b.Status = 'Approved'; b.ApprovedBy = APP.user.data.name; b.ApprovedDate = todayStr();
+      const bid = 'BN_BOOK_' + id;
+      if (!(APP.bonusLogs || []).some(l => l.ID === bid)) {
+        const row = newBonusRow(b.StudentID, 5, 'Library book summary approved: ' + b.BookTitle, 'BookAuto', bid);
+        APP.bonusLogs.push(row);
+        apiCall({ action: 'saveBonusLog', row });
+      }
+      persistLocal();
+      apiCall({ action: 'saveBook', row: b });
+      refreshBonusViews();
+      const crossed = BONUS_TIERS.filter(t => before < t.p && getBonusTotal(b.StudentID) >= t.p);
+      alert(`Approved! +5 bonus points to ${libStudentName(b.StudentID)}.` + (crossed.length ? '\n\n🎁 Reward Unlocked: ' + crossed.map(t => t.en).join(', ') : ''));
+    }
+    function rejectBookSummary(id) {
+      const b = APP.books.find(x => x.ID === id); if (!b) return;
+      b.Status = 'Rejected'; b.ApprovedBy = APP.user.data.name; b.ApprovedDate = todayStr();
+      persistLocal();
+      apiCall({ action: 'saveBook', row: b });
+      refreshBonusViews();
+    }
+    function renderBookApprovals() {
+      const el = document.getElementById('ust-book-approvals'); if (!el) return;
+      const list = (APP.books || []).filter(b => b.Status === 'Pending').slice().reverse();
+      el.innerHTML = list.length ? list.map(b => `
+        <div class="p-2.5 bg-amber-50 rounded-lg border border-amber-200 space-y-1">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0"><div class="font-bold text-slate-800">${libEsc(libStudentName(b.StudentID))} <span class="text-[10px] font-normal text-slate-400">${libEsc(b.StudentID)} • ${formatCleanDate(b.Date)}</span></div>
+            <div class="text-[11px] text-slate-700"><b>${libEsc(b.BookTitle)}</b>${b.Author ? ' by ' + libEsc(b.Author) : ''}</div></div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="approveBookSummary('${b.ID}')" class="px-2 py-1 bg-emerald-600 text-white rounded font-bold text-[10px]">Approve +5</button>
+              <button type="button" onclick="rejectBookSummary('${b.ID}')" class="px-2 py-1 bg-red-100 text-red-700 rounded font-bold text-[10px]">Reject</button>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-600">${libEsc(b.Summary)}</p>
+        </div>`).join('') : '<p class="text-slate-400">No book summaries awaiting approval.</p>';
+    }
+    function renderRewardBoard() {
+      const el = document.getElementById('ust-reward-board'); if (!el) return;
+      const rows = [];
+      APP.config.students.forEach(s => getBonusState(s.id).pending.forEach(t => rows.push({ s, t, total: getBonusTotal(s.id) })));
+      if (!rows.length) { el.className = 'hidden'; el.innerHTML = ''; return; }
+      el.className = 'bg-white rounded-2xl p-4 border-2 border-amber-300 shadow-sm space-y-2';
+      el.innerHTML = `
+        <div class="flex items-center justify-between"><h3 class="font-extrabold text-amber-900 text-sm">🎁 Reward Unlocked — Awaiting Delivery</h3><span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">${rows.length} pending</span></div>
+        <div class="space-y-1.5 text-xs max-h-64 overflow-y-auto">${rows.map(r => `
+          <div class="flex items-center justify-between gap-2 p-2 bg-amber-50 rounded-lg border border-amber-200">
+            <div class="min-w-0"><div class="font-bold text-slate-800">${libEsc(r.s.name)} <span class="text-[10px] font-normal text-slate-400">${r.s.id} • ${r.s.batch} • ${r.total} pts</span></div>
+            <div class="text-[11px] text-amber-900">${r.t.ic} <b>${r.t.p} pts:</b> ${libEsc(r.t.en)}</div></div>
+            <button type="button" onclick="markRewardDelivered('${r.s.id}', ${r.t.p})" class="px-2.5 py-1 bg-emerald-600 text-white rounded font-bold text-[10px] shrink-0">Mark Delivered / Claimed</button>
+          </div>`).join('')}</div>`;
+    }
+    function markRewardDelivered(sid, p) {
+      const t = BONUS_TIERS.find(x => x.p === p); if (!t) return;
+      if (!confirm(`Mark "${t.en}" as delivered to ${libStudentName(sid)}?`)) return;
+      const row = { ID: `RW_${sid}_${p}`, StudentID: sid, Milestone: p, Reward: t.en, Status: 'Delivered', ClaimedOn: todayStr(), DeliveredBy: APP.user.data.name };
+      const i = APP.rewardClaims.findIndex(c => c.ID === row.ID);
+      if (i >= 0) APP.rewardClaims[i] = row; else APP.rewardClaims.push(row);
+      persistLocal();
+      apiCall({ action: 'saveRewardClaim', row });
+      refreshBonusViews();
+    }
+    function undoRewardClaim(id) {
+      if (!confirm('Undo this delivery record?')) return;
+      APP.rewardClaims = APP.rewardClaims.filter(c => c.ID !== id);
+      persistLocal();
+      apiCall({ action: 'deleteRewardClaim', id });
+      refreshBonusViews();
+    }
+    function renderRewardHistory() {
+      const el = document.getElementById('ust-reward-history'); if (!el) return;
+      const list = (APP.rewardClaims || []).filter(c => c.Status === 'Delivered').slice().reverse();
+      el.innerHTML = list.length ? list.map(c => `
+        <div class="flex items-center justify-between gap-2 p-2 bg-emerald-50 rounded-lg border border-emerald-200">
+          <div class="min-w-0"><b class="text-slate-800">${libEsc(libStudentName(c.StudentID))}</b> <span class="text-[10px] text-slate-400">${libEsc(c.StudentID)} • ${formatCleanDate(c.ClaimedOn)}${c.DeliveredBy ? ' • ' + libEsc(c.DeliveredBy) : ''}</span>
+          <div class="text-[11px] text-emerald-900">${libEsc(c.Milestone)} pts — ${libEsc(c.Reward)}</div></div>
+          <button type="button" onclick="undoRewardClaim('${c.ID}')" class="px-2 py-0.5 bg-slate-200 text-slate-700 rounded font-bold text-[10px]">Undo</button>
+        </div>`).join('') : '<p class="text-slate-400">No rewards delivered yet.</p>';
+    }
+    function deleteBonus(id) {
+      if (!confirm('Delete this bonus entry?')) return;
+      APP.bonusLogs = APP.bonusLogs.filter(l => l.ID !== id);
+      persistLocal();
+      apiCall({ action: 'deleteBonusLog', id });
+      refreshBonusViews();
+    }
+    function renderBonusLog() {
+      const el = document.getElementById('ust-bonus-log'); if (!el) return;
+      const list = (APP.bonusLogs || []).slice().reverse().slice(0, 100);
+      el.innerHTML = list.length ? list.map(l => `
+        <div class="flex items-center justify-between gap-2 p-2 bg-slate-50 rounded-lg border border-slate-100">
+          <div class="min-w-0"><b class="text-slate-800">${libEsc(libStudentName(l.StudentID))}</b> <span class="text-[10px] text-slate-400">${formatCleanDate(l.Date)} • ${libEsc(l.Source || '')}${l.AddedBy ? ' • ' + libEsc(l.AddedBy) : ''}</span><div class="text-[11px] text-slate-600 truncate">${libEsc(l.Reason)}</div></div>
+          <div class="flex items-center gap-1.5 shrink-0"><b class="text-emerald-700">+${l.Points}</b><button type="button" onclick="deleteBonus('${l.ID}')" class="px-2 py-0.5 bg-red-100 text-red-700 rounded font-bold text-[10px]">Del</button></div>
+        </div>`).join('') : '<p class="text-slate-400">No bonus entries yet.</p>';
+    }
+    function refreshBonusViews() {
+      renderRewardBoard(); renderBonusLog(); renderBookApprovals(); renderRewardHistory(); renderStudentBonusBar();
+      ['student', 'ustad'].forEach(p => { if (document.getElementById(p + '-bn-list')) renderBonusStudents(p); });
     }
 
     // ================= INITIALIZE PWA & BOOT =================
