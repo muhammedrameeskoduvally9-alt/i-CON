@@ -1287,7 +1287,7 @@
         { key: "wordStudy", label: "Word Study Count", type: "num", points: 2, divisor: 4 },
         { key: "reading", label: "Extra Reading Pages", type: "num", points: 2, divisor: 4 },
         { key: "newspaper", label: "Newspaper Reading", type: "bool", points: 2, divisor: 1 },
-        { key: "swalath", label: "Swalath Count", type: "num", points: 1, divisor: 15 },
+        { key: "swalath", label: "Swalath Count", type: "num", points: 1, divisor: 15, max: 2500 },
         { key: "witr", label: "Witr Prayer", type: "bool", points: 2, divisor: 1 },
         { key: "haddad", label: "Haddad / Adhkar", type: "bool", points: 2, divisor: 1 },
         { key: "diary", label: "Daily Diary Writing", type: "bool", points: 5, divisor: 1 },
@@ -1396,7 +1396,7 @@
       leaves: JSON.parse(localStorage.getItem('icon_leaves')) || [],
       notices: JSON.parse(localStorage.getItem('icon_notices')) || [],
       badges: JSON.parse(localStorage.getItem('icon_badges')) || [],
-      quizUrl: localStorage.getItem('icon_quiz_url') || '',
+      quizUrl: localStorage.getItem('icon_quiz_url') || 'https://ishaapdm-ship-it.github.io/i-quiz./',
       quizScriptUrl: 'https://script.google.com/macros/s/AKfycbyUSKnyokpuCE8W9P4siZMUCT5h9LpcxtQGHtSxlrAx9TXW0sen3lgHXAGOE0E5QSudLg/exec',
       quizWinners: JSON.parse(localStorage.getItem('icon_quiz_winners')) || null,
       quizUpdatedDates: JSON.parse(localStorage.getItem('icon_quiz_dates')) || [],
@@ -1802,15 +1802,18 @@
             </label>
           `;
         } else {
+          const maxVal = item.key === 'swalath' ? 2500 : (item.max || '');
+          const maxAttr = maxVal !== '' ? `max="${maxVal}"` : '';
+          const maxNote = maxVal !== '' ? ` • Max ${maxVal}` : '';
           return `
             <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200/70">
               <div>
                 <div class="text-sm font-bold text-slate-700">${item.label}</div>
-                <div class="text-[10px] text-emerald-700 font-semibold">+${item.points} pts per ${item.divisor}</div>
+                <div class="text-[10px] text-emerald-700 font-semibold">+${item.points} pts per ${item.divisor}${maxNote}</div>
               </div>
               <div class="flex items-center gap-1.5">
                 <button type="button" onclick="stepNum('di-${item.key}', -1)" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">-</button>
-                <input type="number" min="0" value="0" id="di-${item.key}" oninput="recalcDailyPoints()" class="w-14 text-center font-bold text-sm bg-white border border-slate-200 rounded-lg py-1" />
+                <input type="number" min="0" ${maxAttr} value="0" id="di-${item.key}" oninput="recalcDailyPoints()" class="w-16 text-center font-bold text-sm bg-white border border-slate-200 rounded-lg py-1" />
                 <button type="button" onclick="stepNum('di-${item.key}', 1)" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">+</button>
               </div>
             </div>
@@ -1821,7 +1824,10 @@
 
     function stepNum(id, delta) {
       const el = document.getElementById(id);
-      el.value = Math.max(0, (parseInt(el.value) || 0) + delta);
+      const maxAttr = el.getAttribute('max');
+      let next = Math.max(0, (parseInt(el.value) || 0) + delta);
+      if (maxAttr !== null && maxAttr !== '') next = Math.min(next, Number(maxAttr));
+      el.value = next;
       recalcDailyPoints();
     }
 
@@ -1833,7 +1839,12 @@
         if (item.type === 'bool') {
           if (el.checked) total += Number(item.points);
         } else {
-          const val = Number(el.value) || 0;
+          let val = Math.max(0, Number(el.value) || 0);
+          const maxVal = item.key === 'swalath' ? 2500 : (item.max ? Number(item.max) : null);
+          if (maxVal !== null && val > maxVal) {
+            val = maxVal;
+            el.value = maxVal;
+          }
           total += Math.floor(val / Number(item.divisor || 1)) * Number(item.points);
         }
       });
@@ -1872,7 +1883,14 @@
       const details = {};
       APP.config.dailyItems.forEach(item => {
         const el = document.getElementById(`di-${item.key}`);
-        details[item.key] = item.type === 'bool' ? el.checked : (Number(el.value) || 0);
+        if (item.type === 'bool') {
+          details[item.key] = el.checked;
+        } else {
+          let v = Math.max(0, Number(el.value) || 0);
+          const maxVal = item.key === 'swalath' ? 2500 : (item.max ? Number(item.max) : null);
+          if (maxVal !== null && v > maxVal) v = maxVal;
+          details[item.key] = v;
+        }
       });
 
       const id = `${st.id}_${date}`;
@@ -1968,19 +1986,44 @@
       const stats = APP.config.students.map(st => {
         const logs = APP.dailyLogs.filter(l => l.StudentID === st.id && formatCleanDate(l.Date).startsWith(curMonth));
         let spiritual = 0, scholar = 0, reader = 0, consistency = 0;
+        const activeDates = new Set();
         const habitKeys = ["tahajjud", "duha", "asmaulBadr", "asmaulHusna", "waqia", "newspaper", "witr", "haddad", "diary"];
         logs.forEach(l => {
+          const dt = formatCleanDate(l.Date);
+          if (dt) activeDates.add(dt);
           let d = {};
           try { d = JSON.parse(l.DetailsJSON || '{}'); } catch(e) {}
-          spiritual += (Number(d.quran) || 0) + Math.floor((Number(d.swalath) || 0) / 15);
+          spiritual += (Number(d.quran) || 0) + Math.floor(Math.min(2500, Number(d.swalath) || 0) / 15);
           scholar += (Number(d.muthalaa) || 0) + (Number(d.wordStudy) || 0);
           reader += (Number(d.reading) || 0);
           habitKeys.forEach(k => { if (d[k]) consistency += 1; });
         });
         const evalPts = APP.evaluations.filter(e => e.StudentID === st.id && formatCleanDate(e.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
+        const demeritPts = (APP.demeritLogs || []).filter(dm => dm.StudentID === st.id && formatCleanDate(dm.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
         const grandTotal = getMonthGrandTotal(st.id, curMonth);
-        return { student: st, spiritual, scholar, reader, consistency, conduct: evalPts, grandTotal };
+        return { student: st, spiritual, scholar, reader, consistency, conduct: evalPts, demeritPts, activeDays: activeDates.size, grandTotal };
       });
+
+      const maxSp = Math.max(1, ...stats.map(s => s.spiritual));
+      const maxSc = Math.max(1, ...stats.map(s => s.scholar));
+      const maxRd = Math.max(1, ...stats.map(s => s.reader));
+      const maxCo = Math.max(1, ...stats.map(s => s.consistency));
+      const maxDays = Math.max(1, ...stats.map(s => s.activeDays));
+
+      stats.forEach(s => {
+        const spPct = Math.min(100, (s.spiritual / maxSp) * 100);
+        const scPct = Math.min(100, (s.scholar / maxSc) * 100);
+        const rdPct = Math.min(100, (s.reader / maxRd) * 100);
+        const coPct = Math.min(100, (s.consistency / maxCo) * 100);
+        const dayPct = Math.min(100, (s.activeDays / maxDays) * 100);
+        const balancedAvg = (spPct + scPct + rdPct + coPct + dayPct) / 5;
+        s.allRoundScore = Math.max(0, Math.round(balancedAvg - (s.demeritPts >= 20 ? 10 : 0)));
+        s.isAllRoundQualified = (spPct >= 40 && scPct >= 40 && rdPct >= 40 && coPct >= 40 && dayPct >= 75 && s.demeritPts < 20);
+      });
+
+      const qualified = stats.filter(s => s.isAllRoundQualified);
+      const bestPool = qualified.length ? qualified : stats;
+      const bestStudent = [...bestPool].sort((a, b) => (b.allRoundScore - a.allRoundScore) || (b.grandTotal - a.grandTotal))[0];
 
       const topBy = (key) => [...stats].sort((a, b) => b[key] - a[key])[0];
       return [
@@ -1989,7 +2032,7 @@
         { icon: "📚", title: "Star Reader", desc: "Extra Reading Pages", winner: topBy('reader'), valKey: 'reader' },
         { icon: "⏰", title: "Consistency Champion", desc: "9 Daily Adhkar & Habits", winner: topBy('consistency'), valKey: 'consistency' },
         { icon: "🌟", title: "Best Conduct", desc: "Behaviour & Ustad Eval", winner: topBy('conduct'), valKey: 'conduct' },
-        { icon: "👑", title: "Best Student of the Month", desc: "Overall Grand Total", winner: topBy('grandTotal'), valKey: 'grandTotal' }
+        { icon: "👑", title: "Best Student of the Month", desc: "Balanced All-Rounder (4 Pillars + Consistency)", winner: bestStudent, valKey: 'allRoundScore', suffix: '%' }
       ];
     }
 
@@ -2042,7 +2085,7 @@
             <div class="text-[10px] text-slate-500">${a.desc}</div>
             <div class="text-xs font-bold text-brand mt-0.5">${a.winner && a.winner[a.valKey] > 0 ? a.winner.student.name : 'In Progress...'}</div>
           </div>
-          <span class="text-xs font-black text-amber-700 bg-amber-100/70 px-2 py-1 rounded-lg">${a.winner ? a.winner[a.valKey] : 0}</span>
+          <span class="text-xs font-black text-amber-700 bg-amber-100/70 px-2 py-1 rounded-lg">${a.winner ? a.winner[a.valKey] : 0}${a.suffix || ''}</span>
         </div>
       `).join('');
 
@@ -3360,12 +3403,9 @@
 
     function openQuizAppForStudent() {
       const st = APP.user.data;
-      if (!APP.quizUrl) {
-        alert('Daily Newspaper Quiz URL is not configured yet. Ask Ustad to set it in Ustad Settings.');
-        return;
-      }
-      const sep = APP.quizUrl.includes('?') ? '&' : '?';
-      const targetUrl = `${APP.quizUrl}${sep}id=${encodeURIComponent(st.id)}`;
+      const baseUrl = APP.quizUrl || 'https://ishaapdm-ship-it.github.io/i-quiz./';
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      const targetUrl = `${baseUrl}${sep}id=${encodeURIComponent(st.id)}`;
       window.open(targetUrl, '_blank');
     }
 
