@@ -1480,6 +1480,21 @@
         const json = await res.json();
         if (json.status === 'success' && json.data) {
           if (json.data.config) APP.config = json.data.config;
+          if (json.data.profiles && Array.isArray(json.data.profiles)) {
+            if (!APP.config.profiles) APP.config.profiles = {};
+            json.data.profiles.forEach(p => {
+              if (p.ID) {
+                APP.config.profiles[p.ID] = {
+                  guardian: p.guardian || '',
+                  phone: p.phone || '',
+                  aadhaar: p.aadhaar || '',
+                  dob: p.dob || '',
+                  address: p.address || '',
+                  photo: p.photo || ''
+                };
+              }
+            });
+          }
           APP.dailyLogs = json.data.dailyLogs || [];
           APP.competitions = json.data.competitions || [];
           APP.clubPoints = json.data.clubPoints || [];
@@ -2464,16 +2479,16 @@
     function uploadProfilePhoto(e) {
       const file = e.target.files[0];
       if (!file) return;
-      compressSquareImage(file, 400, (base64) => {
+      compressSquareImage(file, 200, (base64) => {
         const st = APP.user.data;
         if (!APP.config.profiles) APP.config.profiles = {};
         if (!APP.config.profiles[st.id]) APP.config.profiles[st.id] = {};
         APP.config.profiles[st.id].photo = base64;
         persistLocal();
-        apiCall({ action: 'syncConfig', config: APP.config });
+        apiCall({ action: 'saveProfile', row: { ID: st.id, ...APP.config.profiles[st.id] } });
         renderStudentProfile();
         alert('Profile photo updated!');
-      });
+      }, 'image/jpeg', 0.65);
     }
 
     function savePersonalProfile(e) {
@@ -2481,7 +2496,7 @@
       const st = APP.user.data;
       if (!APP.config.profiles) APP.config.profiles = {};
       const old = APP.config.profiles[st.id] || {};
-      APP.config.profiles[st.id] = {
+      const prof = {
         ...old,
         guardian: document.getElementById('pd-guardian').value,
         phone: document.getElementById('pd-phone').value,
@@ -2489,8 +2504,9 @@
         dob: document.getElementById('pd-dob').value,
         address: document.getElementById('pd-address').value
       };
+      APP.config.profiles[st.id] = prof;
       persistLocal();
-      apiCall({ action: 'syncConfig', config: APP.config });
+      apiCall({ action: 'saveProfile', row: { ID: st.id, ...prof } });
       alert('Personal profile updated!');
     }
 
@@ -3747,7 +3763,7 @@
       apiCall({ action: 'syncConfig', config: APP.config });
     }
 
-    function compressSquareImage(file, maxSize, cb) {
+    function compressSquareImage(file, maxSize, cb, mime = 'image/png', quality = 0.9) {
       const reader = new FileReader();
       reader.onload = ev => {
         const img = new Image();
@@ -3757,7 +3773,7 @@
           canvas.width = img.width * scale;
           canvas.height = img.height * scale;
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          cb(canvas.toDataURL('image/png', 0.9));
+          cb(canvas.toDataURL(mime, quality));
         };
         img.src = ev.target.result;
       };
