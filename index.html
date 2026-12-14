@@ -1400,6 +1400,7 @@
       quizScriptUrl: 'https://script.google.com/macros/s/AKfycbyUSKnyokpuCE8W9P4siZMUCT5h9LpcxtQGHtSxlrAx9TXW0sen3lgHXAGOE0E5QSudLg/exec',
       quizWinners: JSON.parse(localStorage.getItem('icon_quiz_winners')) || null,
       quizUpdatedDates: JSON.parse(localStorage.getItem('icon_quiz_dates')) || [],
+      quizMonthlyScores: JSON.parse(localStorage.getItem('icon_quiz_monthly')) || {},
       books: JSON.parse(localStorage.getItem('icon_books')) || [],
       finance: JSON.parse(localStorage.getItem('icon_finance')) || [],
       premiumMembers: JSON.parse(localStorage.getItem('icon_prem_members')) || [],
@@ -1998,14 +1999,13 @@
     // ================= 6 MONTHLY AUTO-AWARDS & LEADERBOARDS =================
     function calculate6MonthlyAwards(month) {
       const curMonth = month || curMonthStr();
+      const quizMonthMap = (APP.quizMonthlyScores && APP.quizMonthlyScores[curMonth]) || {};
       const stats = APP.config.students.map(st => {
         const logs = APP.dailyLogs.filter(l => l.StudentID === st.id && formatCleanDate(l.Date).startsWith(curMonth));
-        let spiritual = 0, scholar = 0, reader = 0, consistency = 0;
-        const activeDates = new Set();
+        let spiritual = 0, scholar = 0, reader = 0, consistency = 0, dailyPts = 0;
         const habitKeys = ["tahajjud", "duha", "asmaulBadr", "asmaulHusna", "waqia", "newspaper", "witr", "haddad", "diary"];
         logs.forEach(l => {
-          const dt = formatCleanDate(l.Date);
-          if (dt) activeDates.add(dt);
+          dailyPts += Number(l.Points) || 0;
           let d = {};
           try { d = JSON.parse(l.DetailsJSON || '{}'); } catch(e) {}
           spiritual += (Number(d.quran) || 0) + Math.floor(Math.min(2500, Number(d.swalath) || 0) / 15);
@@ -2014,26 +2014,44 @@
           habitKeys.forEach(k => { if (d[k]) consistency += 1; });
         });
         const evalPts = APP.evaluations.filter(e => e.StudentID === st.id && formatCleanDate(e.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
+        const projPts = APP.projects.reduce((s, p) => {
+          if (!formatCleanDate(p.DueDate).startsWith(curMonth)) return s;
+          let done = [];
+          try { done = JSON.parse(p.CompletedByJSON || '[]'); } catch(e) {}
+          return done.includes(st.id) ? s + (Number(p.Points) || 0) : s;
+        }, 0);
+        const examPts = (APP.examResults || []).reduce((s, r) => {
+          if (!r.published || r.batch !== st.batch || !r.marks || r.marks[st.id] === undefined) return s;
+          if (r.publishedDate && !formatCleanDate(r.publishedDate).startsWith(curMonth)) return s;
+          return s + ((Number(r.marks[st.id]) || 0) / (Number(r.maxMarks) || 100)) * 100;
+        }, 0);
+        const acadPts = Math.max(0, evalPts + projPts + examPts);
+        const quizPts = Number(quizMonthMap[st.id]) || 0;
+        const clubPts = APP.clubPoints.filter(c => c.StudentID === st.id && formatCleanDate(c.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
+        const compPts = APP.competitions.filter(c => c.StudentID === st.id && formatCleanDate(c.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
+        const bonusPts = (APP.bonusLogs || []).filter(b => b.StudentID === st.id && formatCleanDate(b.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
         const demeritPts = (APP.demeritLogs || []).filter(dm => dm.StudentID === st.id && formatCleanDate(dm.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
-        const grandTotal = getMonthGrandTotal(st.id, curMonth);
-        return { student: st, spiritual, scholar, reader, consistency, conduct: evalPts, demeritPts, activeDays: activeDates.size, grandTotal };
+        const grandTotal = getMonthGrandTotal(st.id, curMonth) + quizPts + bonusPts;
+        return { student: st, spiritual, scholar, reader, consistency, conduct: evalPts, dailyPts, acadPts, quizPts, clubPts: Math.max(0, clubPts), compPts: Math.max(0, compPts), bonusPts: Math.max(0, bonusPts), demeritPts, grandTotal };
       });
 
-      const maxSp = Math.max(1, ...stats.map(s => s.spiritual));
-      const maxSc = Math.max(1, ...stats.map(s => s.scholar));
-      const maxRd = Math.max(1, ...stats.map(s => s.reader));
-      const maxCo = Math.max(1, ...stats.map(s => s.consistency));
-      const maxDays = Math.max(1, ...stats.map(s => s.activeDays));
+      const maxDaily = Math.max(0, ...stats.map(s => s.dailyPts));
+      const maxAcad = Math.max(0, ...stats.map(s => s.acadPts));
+      const maxQuiz = Math.max(0, ...stats.map(s => s.quizPts));
+      const maxClub = Math.max(0, ...stats.map(s => s.clubPts));
+      const maxComp = Math.max(0, ...stats.map(s => s.compPts));
+      const maxBonus = Math.max(0, ...stats.map(s => s.bonusPts));
 
       stats.forEach(s => {
-        const spPct = Math.min(100, (s.spiritual / maxSp) * 100);
-        const scPct = Math.min(100, (s.scholar / maxSc) * 100);
-        const rdPct = Math.min(100, (s.reader / maxRd) * 100);
-        const coPct = Math.min(100, (s.consistency / maxCo) * 100);
-        const dayPct = Math.min(100, (s.activeDays / maxDays) * 100);
-        const balancedAvg = (spPct + scPct + rdPct + coPct + dayPct) / 5;
-        s.allRoundScore = Math.max(0, Math.round(balancedAvg - (s.demeritPts >= 20 ? 10 : 0)));
-        s.isAllRoundQualified = (spPct >= 40 && scPct >= 40 && rdPct >= 40 && coPct >= 40 && dayPct >= 75 && s.demeritPts < 20);
+        const dPct = maxDaily > 0 ? (s.dailyPts / maxDaily) * 100 : 0;
+        const aPct = maxAcad > 0 ? (s.acadPts / maxAcad) * 100 : 0;
+        const qPct = maxQuiz > 0 ? (s.quizPts / maxQuiz) * 100 : 0;
+        const clPct = maxClub > 0 ? (s.clubPts / maxClub) * 100 : 0;
+        const cpPct = maxComp > 0 ? (s.compPts / maxComp) * 100 : 0;
+        const bPct = maxBonus > 0 ? (s.bonusPts / maxBonus) * 100 : 0;
+        const weighted = (dPct * 0.25) + (aPct * 0.20) + (qPct * 0.15) + (clPct * 0.15) + (cpPct * 0.15) + (bPct * 0.10);
+        s.allRoundScore = Math.max(0, Math.round((weighted - (s.demeritPts * 0.5)) * 10) / 10);
+        s.isAllRoundQualified = (s.demeritPts < 20);
       });
 
       const qualified = stats.filter(s => s.isAllRoundQualified);
@@ -2047,7 +2065,7 @@
         { icon: "📚", title: "Star Reader", desc: "Extra Reading Pages", winner: topBy('reader'), valKey: 'reader' },
         { icon: "⏰", title: "Consistency Champion", desc: "9 Daily Adhkar & Habits", winner: topBy('consistency'), valKey: 'consistency' },
         { icon: "🌟", title: "Best Conduct", desc: "Behaviour & Ustad Eval", winner: topBy('conduct'), valKey: 'conduct' },
-        { icon: "👑", title: "Best Student of the Month", desc: "Balanced All-Rounder (4 Pillars + Consistency)", winner: bestStudent, valKey: 'allRoundScore', suffix: '%' }
+        { icon: "👑", title: "Best Student of the Month", desc: "Daily 25% • Acad 20% • Quiz 15% • Club 15% • Comp 15% • Bonus 10%", winner: bestStudent, valKey: 'allRoundScore', suffix: '%' }
       ];
     }
 
@@ -3458,6 +3476,26 @@
             winners[cat] = ranked[0] || null;
           });
 
+          const bestPerDay = {};
+          data.history.forEach(h => {
+            if (h.mode === 'UNLOCKED' || h.mode === 'IN_PROGRESS') return;
+            const ds = formatCleanDate(h.dateStr || h.Date);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(ds)) return;
+            const sid = String(h.studentId || '').toUpperCase();
+            if (!sid) return;
+            const k = sid + '|' + ds;
+            bestPerDay[k] = Math.max(bestPerDay[k] || 0, Number(h.score) || 0);
+          });
+          const monthlyMap = {};
+          Object.keys(bestPerDay).forEach(k => {
+            const [sid, ds] = k.split('|');
+            const ym = ds.slice(0, 7);
+            if (!monthlyMap[ym]) monthlyMap[ym] = {};
+            monthlyMap[ym][sid] = (monthlyMap[ym][sid] || 0) + bestPerDay[k];
+          });
+          APP.quizMonthlyScores = monthlyMap;
+          localStorage.setItem('icon_quiz_monthly', JSON.stringify(monthlyMap));
+
           const dateSet = new Set();
           data.history.forEach(h => {
             const ds = formatCleanDate(h.dateStr || h.Date);
@@ -3481,6 +3519,7 @@
           APP.quizWinners = winners;
           localStorage.setItem('icon_quiz_winners', JSON.stringify(winners));
           renderQuizWeeklyToppersUI();
+          renderLeaderboards();
           if (APP.user && APP.user.role === 'student') {
             renderStudentFines();
             if (document.getElementById('fin-pending-fines')) renderPendingCashFines();
