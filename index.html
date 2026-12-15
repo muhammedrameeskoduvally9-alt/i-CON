@@ -19,6 +19,24 @@
     .text-brand { color: #0f3d3e; }
     .border-brand { border-color: #0f3d3e; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
+    @keyframes softBlink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.42; transform: scale(0.97); }
+    }
+    @keyframes urgentPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.28); }
+      50% { box-shadow: 0 0 0 6px rgba(225, 29, 72, 0); }
+    }
+    @keyframes fadeUpIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .anim-blink { animation: softBlink 1.8s ease-in-out infinite; }
+    .anim-urgent { animation: urgentPulse 2.2s ease-in-out infinite; }
+    .anim-fade-up { animation: fadeUpIn 0.35s ease-out both; }
+    @media (prefers-reduced-motion: reduce) {
+      .anim-blink, .anim-urgent, .anim-fade-up { animation: none !important; }
+    }
     @media print {
       body * { visibility: hidden; }
       #printable-report, #printable-report * { visibility: visible; }
@@ -41,7 +59,7 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="brand-portal font-extrabold text-lg tracking-tight leading-none">i-Con</h1>
-            <span id="sync-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">Ready</span>
+            <span id="sync-badge" class="inline-flex items-center gap-1.5 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30"><span class="w-1.5 h-1.5 rounded-full bg-emerald-300 anim-blink"></span><span>Ready</span></span>
           </div>
           <p class="brand-fullname text-[11px] text-teal-100/80 leading-tight mt-0.5">Isha-athussunna Dawa Dars</p>
         </div>
@@ -377,7 +395,7 @@
             <input type="text" id="bk-author" placeholder="Author Name" class="text-xs bg-white border border-slate-200 rounded-lg px-3 py-2 outline-none" />
           </div>
           <textarea id="bk-summary" rows="3" required placeholder="Write extra notes, review, or key lessons learned from this book..." class="w-full text-xs bg-white border border-slate-200 rounded-lg px-3 py-2 outline-none"></textarea>
-          <button type="submit" class="bg-brand text-white text-xs font-bold px-4 py-2 rounded-lg">Save Book Note & Review</button>
+          <button type="submit" id="bk-submit-btn" class="bg-brand text-white text-xs font-bold px-4 py-2 rounded-lg">Save & AI Evaluate Review</button>
         </form>
         <div id="my-books-list" class="space-y-2 text-xs"></div>
       </div>
@@ -931,6 +949,24 @@
         </form>
       </div>
 
+      <!-- Daily Quran & Reading Audit (Ustad Verification) -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-slate-800 text-sm">📖 Daily Quran &amp; Reading Audit (Verification)</h3>
+            <p class="text-[11px] text-slate-500">Verify Surah, Ayah/Page range, and Book Name / Pages logged by students.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="audit-batch" onchange="renderDailyReadingAudit()" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 font-semibold bg-white">
+              <option value="ALL">All Batches</option>
+              <option>Batch A</option><option>Batch B</option><option>Batch C</option><option>Batch D</option><option>Batch E</option><option>Batch F</option><option>Batch G</option>
+            </select>
+            <input type="date" id="audit-date" onchange="renderDailyReadingAudit()" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 font-semibold bg-white" />
+          </div>
+        </div>
+        <div id="ust-daily-audit-list" class="space-y-1.5 text-xs max-h-80 overflow-y-auto"></div>
+      </div>
+
       <!-- Student Directory with Unified Edit & Delete -->
       <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -954,7 +990,7 @@
     <section id="ust-tab-bonus" class="hidden space-y-4">
       <div id="bon-desk-ustad" class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3"></div>
       <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-2">
-        <h4 class="font-extrabold text-slate-800 text-sm">📖 Library Book Summary Approvals (+5 Bonus on approval)</h4>
+        <h4 class="font-extrabold text-slate-800 text-sm">📖 Book Reviews &amp; AI Valuation (Gemini AI + Ustad Review)</h4>
         <div id="ust-book-approvals" class="space-y-1.5 text-xs max-h-80 overflow-y-auto"></div>
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-2">
@@ -1821,17 +1857,56 @@
           const maxVal = item.key === 'swalath' ? 2500 : (item.max || '');
           const maxAttr = maxVal !== '' ? `max="${maxVal}"` : '';
           const maxNote = maxVal !== '' ? ` • Max ${maxVal}` : '';
+          let extraFields = '';
+          if (item.key === 'quran') {
+            extraFields = `
+              <div class="mt-2.5 pt-2.5 border-t border-slate-200/70 grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <input type="text" id="di-quran-surah" placeholder="Surah Name (സൂറത്ത്)" class="sm:col-span-2 text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none" />
+                <select id="di-quran-unit" class="text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-semibold outline-none">
+                  <option value="Ayah">Ayah (ആയത്ത്)</option>
+                  <option value="Page">Page (പേജ്)</option>
+                </select>
+                <div class="flex items-center gap-1">
+                  <input type="number" min="1" id="di-quran-from" placeholder="From" class="w-full text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-center outline-none" />
+                  <span class="text-slate-400 text-xs">-</span>
+                  <input type="number" min="1" id="di-quran-to" placeholder="To" class="w-full text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-center outline-none" />
+                </div>
+              </div>`;
+          } else if (item.key === 'muthalaa') {
+            extraFields = `
+              <div class="mt-2.5 pt-2.5 border-t border-slate-200/70 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input type="text" id="di-muthalaa-book" placeholder="Kithab / Book Name" class="sm:col-span-2 text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none" />
+                <div class="flex items-center gap-1">
+                  <input type="number" min="1" id="di-muthalaa-from" placeholder="From Pg" class="w-full text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-center outline-none" />
+                  <span class="text-slate-400 text-xs">-</span>
+                  <input type="number" min="1" id="di-muthalaa-to" placeholder="To Pg" class="w-full text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-center outline-none" />
+                </div>
+              </div>`;
+          } else if (item.key === 'reading') {
+            extraFields = `
+              <div class="mt-2.5 pt-2.5 border-t border-slate-200/70 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input type="text" id="di-reading-book" placeholder="Book Name (പുസ്തകത്തിന്റെ പേര്)" class="sm:col-span-2 text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none" />
+                <div class="flex items-center gap-1">
+                  <input type="number" min="1" id="di-reading-from" placeholder="From Pg" class="w-full text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-center outline-none" />
+                  <span class="text-slate-400 text-xs">-</span>
+                  <input type="number" min="1" id="di-reading-to" placeholder="To Pg" class="w-full text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-center outline-none" />
+                </div>
+              </div>`;
+          }
           return `
-            <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200/70">
-              <div>
-                <div class="text-sm font-bold text-slate-700">${item.label}</div>
-                <div class="text-[10px] text-emerald-700 font-semibold">+${item.points} pts per ${item.divisor}${maxNote}</div>
+            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/70">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-sm font-bold text-slate-700">${item.label}</div>
+                  <div class="text-[10px] text-emerald-700 font-semibold">+${item.points} pts per ${item.divisor}${maxNote}</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="stepNum('di-${item.key}', -1)" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">-</button>
+                  <input type="number" min="0" ${maxAttr} value="0" id="di-${item.key}" oninput="recalcDailyPoints()" class="w-16 text-center font-bold text-sm bg-white border border-slate-200 rounded-lg py-1" />
+                  <button type="button" onclick="stepNum('di-${item.key}', 1)" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">+</button>
+                </div>
               </div>
-              <div class="flex items-center gap-1.5">
-                <button type="button" onclick="stepNum('di-${item.key}', -1)" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">-</button>
-                <input type="number" min="0" ${maxAttr} value="0" id="di-${item.key}" oninput="recalcDailyPoints()" class="w-16 text-center font-bold text-sm bg-white border border-slate-200 rounded-lg py-1" />
-                <button type="button" onclick="stepNum('di-${item.key}', 1)" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">+</button>
-              </div>
+              ${extraFields}
             </div>
           `;
         }
@@ -1886,6 +1961,25 @@
         if (item.type === 'bool') el.checked = !!details[item.key];
         else el.value = details[item.key] || 0;
       });
+      const qm = details.quranMeta || {};
+      if (document.getElementById('di-quran-surah')) {
+        document.getElementById('di-quran-surah').value = qm.surah || '';
+        document.getElementById('di-quran-unit').value = qm.unit || 'Ayah';
+        document.getElementById('di-quran-from').value = qm.from || '';
+        document.getElementById('di-quran-to').value = qm.to || '';
+      }
+      const mm = details.muthalaaMeta || {};
+      if (document.getElementById('di-muthalaa-book')) {
+        document.getElementById('di-muthalaa-book').value = mm.book || '';
+        document.getElementById('di-muthalaa-from').value = mm.from || '';
+        document.getElementById('di-muthalaa-to').value = mm.to || '';
+      }
+      const rm = details.readingMeta || {};
+      if (document.getElementById('di-reading-book')) {
+        document.getElementById('di-reading-book').value = rm.book || '';
+        document.getElementById('di-reading-from').value = rm.from || '';
+        document.getElementById('di-reading-to').value = rm.to || '';
+      }
       recalcDailyPoints();
     }
 
@@ -1908,6 +2002,31 @@
           details[item.key] = v;
         }
       });
+
+      const qSurah = (document.getElementById('di-quran-surah')?.value || '').trim();
+      const qUnit = document.getElementById('di-quran-unit')?.value || 'Ayah';
+      const qFrom = (document.getElementById('di-quran-from')?.value || '').trim();
+      const qTo = (document.getElementById('di-quran-to')?.value || '').trim();
+      if ((Number(details.quran) || 0) > 0 && (!qSurah || !qFrom || !qTo)) {
+        return alert('ഖുർആൻ പേജുകൾ രേഖപ്പെടുത്തുമ്പോൾ സൂറത്തിന്റെ പേരും ഏത് ആയത്ത്/പേജ് മുതൽ ഏത് വരെയാണെന്നും കൂടി നൽകുക.');
+      }
+      details.quranMeta = { surah: qSurah, unit: qUnit, from: qFrom, to: qTo };
+
+      const mBook = (document.getElementById('di-muthalaa-book')?.value || '').trim();
+      const mFrom = (document.getElementById('di-muthalaa-from')?.value || '').trim();
+      const mTo = (document.getElementById('di-muthalaa-to')?.value || '').trim();
+      if ((Number(details.muthalaa) || 0) > 0 && (!mBook || !mFrom || !mTo)) {
+        return alert("Muthala'a പേജുകൾ രേഖപ്പെടുത്തുമ്പോൾ കിതാബിന്റെ പേരും ഏത് പേജ് മുതൽ ഏത് വരെയാണെന്നും കൂടി നൽകുക.");
+      }
+      details.muthalaaMeta = { book: mBook, from: mFrom, to: mTo };
+
+      const rBook = (document.getElementById('di-reading-book')?.value || '').trim();
+      const rFrom = (document.getElementById('di-reading-from')?.value || '').trim();
+      const rTo = (document.getElementById('di-reading-to')?.value || '').trim();
+      if ((Number(details.reading) || 0) > 0 && (!rBook || !rFrom || !rTo)) {
+        return alert('Extra Reading പേജുകൾ രേഖപ്പെടുത്തുമ്പോൾ പുസ്തകത്തിന്റെ പേരും ഏത് പേജ് മുതൽ ഏത് വരെയാണെന്നും കൂടി നൽകുക.');
+      }
+      details.readingMeta = { book: rBook, from: rFrom, to: rTo };
 
       const id = `${st.id}_${date}`;
       const row = {
@@ -1966,10 +2085,10 @@
         const demeritLogged = (APP.demeritLogs || []).some(d => String(d.ID) === `DM_ACAD_${p.ID}_${st.id}`);
 
         return `
-          <div class="${isOverdue ? 'bg-red-100/80 border-red-300' : 'bg-rose-50 border-rose-200'} border rounded-2xl p-3.5 space-y-2">
+          <div class="${isOverdue ? 'bg-red-100/80 border-red-300 anim-urgent' : 'bg-rose-50 border-rose-200'} anim-fade-up border rounded-2xl p-3.5 space-y-2">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <span class="text-[10px] font-extrabold uppercase ${isOverdue ? 'bg-red-700' : 'bg-rose-600'} text-white px-2 py-0.5 rounded">${isOverdue ? (mySub ? 'Overdue • Awaiting Ustad Tick' : 'Deadline Missed • Overdue') : (mySub ? 'Submitted • Awaiting Ustad Tick' : 'Pending Project')}</span>
+                <span class="inline-block text-[10px] font-extrabold uppercase ${isOverdue ? 'bg-red-700 anim-blink' : 'bg-rose-600'} text-white px-2 py-0.5 rounded">${isOverdue ? (mySub ? 'Overdue • Awaiting Ustad Tick' : 'Deadline Missed • Overdue') : (mySub ? 'Submitted • Awaiting Ustad Tick' : 'Pending Project')}</span>
                 <h4 class="font-bold text-rose-950 text-sm mt-1">${p.Title}</h4>
                 <p class="text-xs text-rose-800">${p.Description || ''}</p>
                 <p class="text-[11px] text-rose-700 mt-0.5">Assigned by: <b>${p.CreatedBy || 'Ustad'}</b> • Due: <b>${dueStr}</b></p>
@@ -2374,24 +2493,69 @@
       document.getElementById('receipt-modal').classList.remove('hidden');
     }
 
-    function submitBookLog(e) {
+    async function submitBookLog(e) {
       e.preventDefault();
       const st = APP.user.data;
+      const btn = document.getElementById('bk-submit-btn');
+      const origText = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ AI Evaluating Review...'; }
+
       const row = {
         ID: 'BK_' + Date.now(),
         StudentID: st.id,
-        BookTitle: document.getElementById('bk-title').value,
-        Author: document.getElementById('bk-author').value,
-        Summary: document.getElementById('bk-summary').value,
+        BookTitle: document.getElementById('bk-title').value.trim(),
+        Author: document.getElementById('bk-author').value.trim(),
+        Summary: document.getElementById('bk-summary').value.trim(),
         Status: 'Pending',
         Date: todayStr()
       };
-      APP.books.push(row);
-      persistLocal();
-      apiCall({ action: 'addBook', row });
-      e.target.reset();
-      renderStudentActivities();
-      alert('Library / Extra book review saved!');
+
+      try {
+        if (APP.apiUrl) {
+          setSyncStatus('AI Grading...', 'amber');
+          const res = await fetch(APP.apiUrl, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'evaluateBookReview', row })
+          });
+          const json = await res.json();
+          if (json && json.status === 'success' && json.row) {
+            const savedRow = json.row;
+            const bIdx = APP.books.findIndex(x => x.ID === savedRow.ID);
+            if (bIdx >= 0) APP.books[bIdx] = savedRow; else APP.books.push(savedRow);
+
+            if (json.bonusRow) {
+              const bnIdx = (APP.bonusLogs || []).findIndex(x => x.ID === json.bonusRow.ID);
+              if (bnIdx >= 0) APP.bonusLogs[bnIdx] = json.bonusRow;
+              else { APP.bonusLogs = APP.bonusLogs || []; APP.bonusLogs.push(json.bonusRow); }
+            }
+            persistLocal();
+            setSyncStatus('Synced', 'emerald');
+            e.target.reset();
+            renderStudentActivities();
+            refreshBonusViews();
+            renderLeaderboards();
+            renderStudentProfile();
+            if (json.aiEvaluated) {
+              alert(`🤖 Gemini AI Evaluation Complete!\n\n• Mark: ${savedRow.AIMark} / 100\n• Bonus Awarded: +${savedRow.AwardedBonus} pts\n• AI Feedback: ${savedRow.AIFeedback}`);
+            } else {
+              alert(`Book review saved! (AI evaluation pending: ${json.aiError || 'Offline'}). Waiting for Ustad review.`);
+            }
+            return;
+          }
+        }
+        throw new Error('Offline or invalid response');
+      } catch (err) {
+        APP.books.push(row);
+        persistLocal();
+        apiCall({ action: 'evaluateBookReview', row });
+        e.target.reset();
+        renderStudentActivities();
+        alert('Book review saved! Syncing with server for AI evaluation.');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = origText || 'Save & AI Evaluate Review'; }
+      }
     }
 
     function submitLeaveRequest(e) {
@@ -2435,11 +2599,12 @@
         </div>`;
       }).join('') : `<p class="text-slate-400">No club activity records yet.</p>`;
 
-      const myBooks = APP.books.filter(b => b.StudentID === st.id);
+      const myBooks = APP.books.filter(b => b.StudentID === st.id).slice().reverse();
       document.getElementById('my-books-list').innerHTML = myBooks.map(b => `
-        <div class="bg-slate-50 p-2.5 rounded-xl">
-          <div class="font-bold text-slate-800">${b.BookTitle} <span class="font-normal text-slate-500">by ${b.Author || 'Unknown'} • ${formatCleanDate(b.Date)}</span> ${bookStatusBadge(b)} <button type="button" onclick="deleteBookLog('${b.ID}')" class="ml-1 text-red-600 font-bold text-[10px]">Del</button></div>
-          <p class="text-slate-600 mt-0.5">${b.Summary}</p>
+        <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/70 space-y-1">
+          <div class="font-bold text-slate-800">${libEsc(b.BookTitle)} <span class="font-normal text-slate-500">by ${libEsc(b.Author || 'Unknown')} • ${formatCleanDate(b.Date)}</span> ${bookStatusBadge(b)} <button type="button" onclick="deleteBookLog('${b.ID}')" class="ml-1 text-red-600 font-bold text-[10px]">Del</button></div>
+          <p class="text-slate-600 mt-0.5">${libEsc(b.Summary)}</p>
+          ${b.AIFeedback ? `<div class="bg-indigo-50 border border-indigo-200/80 text-indigo-900 rounded-lg px-2.5 py-1.5 text-[11px] mt-1"><b>🤖 AI Feedback:</b> ${libEsc(b.AIFeedback)}</div>` : ''}
         </div>
       `).join('');
 
@@ -3654,7 +3819,38 @@
       initUstadDashboard();
     }
 
+
+    function renderDailyReadingAudit() {
+      const el = document.getElementById('ust-daily-audit-list'); if (!el) return;
+      const dateInput = document.getElementById('audit-date');
+      if (dateInput && !dateInput.value) dateInput.value = todayStr();
+      const targetDate = dateInput ? dateInput.value : todayStr();
+      const batch = document.getElementById('audit-batch')?.value || 'ALL';
+
+      const students = APP.config.students.filter(s => batch === 'ALL' || s.batch === batch);
+      const rows = [];
+      students.forEach(s => {
+        const log = APP.dailyLogs.find(l => l.StudentID === s.id && formatCleanDate(l.Date) === targetDate);
+        if (!log) return;
+        let d = {};
+        try { d = JSON.parse(log.DetailsJSON || '{}'); } catch (e) {}
+        const q = Number(d.quran) || 0, m = Number(d.muthalaa) || 0, r = Number(d.reading) || 0;
+        if (!q && !m && !r) return;
+        const qm = d.quranMeta || {}, mm = d.muthalaaMeta || {}, rm = d.readingMeta || {};
+        rows.push({ s, q, m, r, qm, mm, rm });
+      });
+
+      el.innerHTML = rows.length ? rows.map(x => `
+        <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
+          <div class="font-bold text-slate-800">${libEsc(x.s.name)} <span class="text-[10px] font-normal text-slate-500">(${x.s.id} • ${x.s.batch})</span></div>
+          ${x.q ? `<div class="text-[11px] text-emerald-800">📖 <b>Quran:</b> ${x.q} pg${x.qm.surah ? ` — Surah <b>${libEsc(x.qm.surah)}</b> (${libEsc(x.qm.unit || 'Ayah')} ${libEsc(x.qm.from || '?')}–${libEsc(x.qm.to || '?')})` : ' <span class="text-rose-600">(No Surah/Range)</span>'}</div>` : ''}
+          ${x.m ? `<div class="text-[11px] text-indigo-800">📚 <b>Muthala'a:</b> ${x.m} pg${x.mm.book ? ` — <b>${libEsc(x.mm.book)}</b> (Pg ${libEsc(x.mm.from || '?')}–${libEsc(x.mm.to || '?')})` : ' <span class="text-rose-600">(No Book/Range)</span>'}</div>` : ''}
+          ${x.r ? `<div class="text-[11px] text-amber-900">📕 <b>Extra Reading:</b> ${x.r} pg${x.rm.book ? ` — <b>${libEsc(x.rm.book)}</b> (Pg ${libEsc(x.rm.from || '?')}–${libEsc(x.rm.to || '?')})` : ' <span class="text-rose-600">(No Book/Range)</span>'}</div>` : ''}
+        </div>`).join('') : `<p class="text-slate-400">No Quran/Reading logs recorded for ${targetDate}.</p>`;
+    }
+
     function renderUstadStudents() {
+      renderDailyReadingAudit();
       const q = (document.getElementById('st-search').value || '').toLowerCase();
       const list = APP.config.students.filter(s => s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q));
       const fineIdx = buildLogIndex();
@@ -5022,7 +5218,8 @@
       return { total, unlocked, pending, next, left: next ? next.p - total : 0, pct };
     }
     function bookStatusBadge(b) {
-      if (b.Status === 'Approved') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">✓ Approved (+5 bonus)</span>';
+      if (b.Status === 'AI Graded') return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800">🤖 AI: ${b.AIMark || 0}/100 (+${b.AwardedBonus || 0} bonus)</span>`;
+      if (b.Status === 'Approved') return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">✓ Approved (+${b.AwardedBonus || 5} bonus)</span>`;
       if (b.Status === 'Pending') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">⏳ Awaiting Ustad approval</span>';
       if (b.Status === 'Rejected') return '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-800">Rejected</span>';
       return '';
@@ -5048,7 +5245,7 @@
           const un = s.total >= t.p, dl = isRewardDelivered(id, t.p);
           return `<span class="px-2 py-1 rounded-full text-[10px] font-bold ${dl ? 'bg-emerald-100 text-emerald-800' : un ? 'bg-yellow-200 text-yellow-900' : 'bg-white text-slate-400 border border-slate-200'}">${t.ic} ${t.p}${dl ? ' ✓ Delivered' : un ? ' 🔓 Unlocked' : ''}</span>`;
         }).join('')}</div>
-        ${s.pending.length ? `<div class="bg-amber-100 border border-amber-300 text-amber-900 rounded-lg p-2.5 text-[11px] font-semibold">🎁 Reward unlocked: ${s.pending.map(t => libEsc(t.en)).join(', ')}. Meet your Ustad to claim it.</div>` : ''}
+        ${s.pending.length ? `<div class="bg-amber-100 border border-amber-300 text-amber-900 rounded-lg p-2.5 text-[11px] font-semibold anim-blink">🎁 Reward unlocked: ${s.pending.map(t => libEsc(t.en)).join(', ')}. Meet your Ustad to claim it.</div>` : ''}
         <div class="pt-1.5 border-t border-yellow-300/60 flex items-center justify-between text-[11px] font-bold text-yellow-900">
           <span>⭐ Why these merit points? (${logs.length})</span>
           <span id="st-bonus-arrow" class="text-[10px]">▼</span>
@@ -5175,19 +5372,50 @@
     }
     function renderBookApprovals() {
       const el = document.getElementById('ust-book-approvals'); if (!el) return;
-      const list = (APP.books || []).filter(b => b.Status === 'Pending').slice().reverse();
-      el.innerHTML = list.length ? list.map(b => `
-        <div class="p-2.5 bg-amber-50 rounded-lg border border-amber-200 space-y-1">
+      const all = (APP.books || []).slice();
+      const graded = all.filter(b => b.AIMark !== '' && b.AIMark !== undefined && !isNaN(Number(b.AIMark)));
+      let topperHtml = '';
+      if (graded.length) {
+        const topMark = Math.max(...graded.map(b => Number(b.AIMark)));
+        const winners = graded.filter(b => Number(b.AIMark) === topMark);
+        topperHtml = `
+          <div class="p-3 bg-gradient-to-r from-amber-50 to-yellow-100 border-2 border-amber-300 rounded-xl flex items-center justify-between gap-2 mb-2">
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold uppercase text-amber-800">🏆 Book Review Topper / Winner</div>
+              <div class="font-extrabold text-slate-900 text-xs mt-0.5">${winners.map(w => `${libEsc(libStudentName(w.StudentID))} (${libEsc(w.BookTitle)})`).join(', ')}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-sm font-black text-amber-800">${topMark} / 100</div>
+              <div class="text-[10px] font-bold text-emerald-700">+${winners[0].AwardedBonus || 0} Bonus</div>
+            </div>
+          </div>`;
+      }
+
+      const sorted = all.sort((a, b) => {
+        if (a.Status === 'Pending' && b.Status !== 'Pending') return -1;
+        if (b.Status === 'Pending' && a.Status !== 'Pending') return 1;
+        return String(b.Date || '').localeCompare(String(a.Date || '')) || String(b.ID || '').localeCompare(String(a.ID || ''));
+      });
+
+      el.innerHTML = topperHtml + (sorted.length ? sorted.map(b => {
+        const isPending = b.Status === 'Pending';
+        const hasMark = b.AIMark !== '' && b.AIMark !== undefined && !isNaN(Number(b.AIMark));
+        return `
+        <div class="p-2.5 ${isPending ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-200'} rounded-lg border space-y-1">
           <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0"><div class="font-bold text-slate-800">${libEsc(libStudentName(b.StudentID))} <span class="text-[10px] font-normal text-slate-400">${libEsc(b.StudentID)} • ${formatCleanDate(b.Date)}</span></div>
-            <div class="text-[11px] text-slate-700"><b>${libEsc(b.BookTitle)}</b>${b.Author ? ' by ' + libEsc(b.Author) : ''}</div></div>
+            <div class="min-w-0">
+              <div class="font-bold text-slate-800">${libEsc(libStudentName(b.StudentID))} <span class="text-[10px] font-normal text-slate-400">${libEsc(b.StudentID)} • ${formatCleanDate(b.Date)}</span> ${bookStatusBadge(b)}</div>
+              <div class="text-[11px] text-slate-700"><b>${libEsc(b.BookTitle)}</b>${b.Author ? ' by ' + libEsc(b.Author) : ''}</div>
+            </div>
             <div class="flex items-center gap-1 shrink-0">
-              <button type="button" onclick="approveBookSummary('${b.ID}')" class="px-2 py-1 bg-emerald-600 text-white rounded font-bold text-[10px]">Approve +5</button>
-              <button type="button" onclick="rejectBookSummary('${b.ID}')" class="px-2 py-1 bg-red-100 text-red-700 rounded font-bold text-[10px]">Reject</button>
+              ${hasMark ? `<span class="px-2 py-0.5 bg-indigo-600 text-white rounded font-black text-[11px]">${b.AIMark}/100</span>` : ''}
+              ${isPending ? `<button type="button" onclick="approveBookSummary('${b.ID}')" class="px-2 py-1 bg-emerald-600 text-white rounded font-bold text-[10px]">Approve +5</button><button type="button" onclick="rejectBookSummary('${b.ID}')" class="px-2 py-1 bg-red-100 text-red-700 rounded font-bold text-[10px]">Reject</button>` : ''}
             </div>
           </div>
           <p class="text-[11px] text-slate-600">${libEsc(b.Summary)}</p>
-        </div>`).join('') : '<p class="text-slate-400">No book summaries awaiting approval.</p>';
+          ${b.AIFeedback ? `<div class="bg-white border border-indigo-100 text-indigo-900 rounded px-2 py-1 text-[10px]"><b>🤖 AI Feedback:</b> ${libEsc(b.AIFeedback)}</div>` : ''}
+        </div>`;
+      }).join('') : '<p class="text-slate-400">No book reviews submitted yet.</p>');
     }
     function renderRewardBoard() {
       const el = document.getElementById('ust-reward-board'); if (!el) return;
