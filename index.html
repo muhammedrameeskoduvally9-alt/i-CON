@@ -134,19 +134,23 @@
 
       <!-- Daily Newspaper Quiz Launcher Card (Direct Auto-ID Link to Quiz App) -->
       <div class="bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 rounded-2xl p-4 shadow-md text-slate-950 flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div class="flex-1 min-w-[220px]">
           <div class="flex items-center gap-1.5">
             <span class="text-[10px] font-black uppercase tracking-wider bg-slate-950 text-amber-300 px-2 py-0.5 rounded-full">Live Assessment</span>
             <span class="text-[11px] font-bold text-slate-900">Newspaper &amp; GK</span>
           </div>
-          <h3 class="font-extrabold text-base mt-1">Daily Newspaper Online Quiz</h3>
-          <p class="text-xs text-slate-900/90 font-medium">Direct launch with your Student ID — no re-typing needed</p>
+          <h3 class="font-extrabold text-base mt-1">Daily Newspaper Online Quiz &amp; Exam Portal</h3>
+          <p class="text-xs text-slate-900/90 font-medium">Direct launch with your Student ID — live Quiz &amp; Exam status synced from i-Quest</p>
+          <div id="st-quest-live-badges" class="mt-2 flex flex-wrap gap-1.5"></div>
         </div>
         <button onclick="openQuizAppForStudent()" class="bg-slate-950 text-white hover:bg-slate-800 text-xs font-extrabold px-4 py-2.5 rounded-xl shadow flex items-center gap-1.5 transition active:scale-95">
           <span>Start Daily Quiz</span>
           <span>→</span>
         </button>
       </div>
+
+      <!-- i-Quest Live Marks & Progress Card -->
+      <div id="st-quest-marks-section" class="hidden bg-white rounded-2xl p-4 border-2 border-indigo-200 shadow-sm space-y-2.5"></div>
 
       <!-- Published Exam Results Card (Visible to Students Only When Ustad Publishes) -->
       <div id="st-exam-results-section" class="hidden bg-white rounded-2xl p-4 border-2 border-emerald-200 shadow-sm space-y-2.5"></div>
@@ -234,12 +238,17 @@
 
       <!-- Daily Newspaper Quiz Weekly Winners (Synced from Quiz Sheet) -->
       <div class="bg-white rounded-2xl p-4 border border-amber-200 shadow-sm">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h3 class="font-extrabold text-slate-800 text-sm">📰 Daily Quiz Weekly Champions</h3>
-            <p class="text-[10px] text-slate-500">Live from Daily Newspaper Quiz Portal</p>
+            <p class="text-[10px] text-slate-500">Live from Daily Newspaper Quiz Portal (Sat–Fri)</p>
           </div>
-          <button onclick="fetchQuizWeeklyToppers(true)" class="text-[10px] font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-full">↻ Refresh</button>
+          <div class="flex items-center gap-1.5">
+            <select id="quiz-week-select" onchange="onQuizWeekChange(this.value)" class="text-[10px] font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-1 rounded-lg outline-none max-w-[180px]">
+              <option value="">This Week</option>
+            </select>
+            <button onclick="fetchQuizWeeklyToppers(true)" class="text-[10px] font-bold text-amber-800 bg-amber-100 hover:bg-amber-200 px-2.5 py-1 rounded-full">↻ Refresh</button>
+          </div>
         </div>
         <div id="icon-quiz-weekly-winners" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
           <div class="p-2.5 rounded-xl bg-slate-50 text-slate-400">Loading quiz toppers...</div>
@@ -741,6 +750,24 @@
           <button type="button" onclick="unpublishExamSubject()" class="bg-amber-100 text-amber-900 font-bold py-2.5 px-3 rounded-xl text-xs hover:bg-amber-200">
             Unpublish
           </button>
+        </div>
+      </div>
+
+      <!-- Import Marks from i-Quest Portal -->
+      <div class="bg-white rounded-2xl p-4 border-2 border-indigo-200 shadow-sm space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 class="font-extrabold text-indigo-900 text-sm">🎓 Import i-Quest Marks to Progress Report</h4>
+            <p class="text-[11px] text-slate-500">Sync graded Exam Portal, Risala Quiz &amp; Book Test scores from i-Quest into i-CON Exam Results &amp; Leaderboard</p>
+          </div>
+          <button type="button" onclick="fetchQuestLiveSync(true)" class="text-[10px] font-bold text-indigo-800 bg-indigo-100 hover:bg-indigo-200 px-2.5 py-1 rounded-full">↻ Sync i-Quest</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+          <select id="iquest-import-select" class="sm:col-span-2 border border-slate-200 rounded-xl px-3 py-2 font-semibold bg-slate-50 outline-none">
+            <option value="">-- Syncing i-Quest Exams... --</option>
+          </select>
+          <input type="text" id="iquest-import-term" value="i-Quest Exam" placeholder="Term Name (e.g. Term 1)" class="border border-slate-200 rounded-xl px-3 py-2 font-semibold outline-none" />
+          <button type="button" onclick="importQuestExamToIcon()" class="bg-indigo-700 hover:bg-indigo-800 text-white font-bold py-2 px-3 rounded-xl shadow">📥 Import &amp; Publish</button>
         </div>
       </div>
 
@@ -1435,6 +1462,9 @@
       quizUrl: localStorage.getItem('icon_quiz_url') || 'https://ishaapdm-ship-it.github.io/i-quiz./',
       quizScriptUrl: 'https://script.google.com/macros/s/AKfycbyUSKnyokpuCE8W9P4siZMUCT5h9LpcxtQGHtSxlrAx9TXW0sen3lgHXAGOE0E5QSudLg/exec',
       quizWinners: JSON.parse(localStorage.getItem('icon_quiz_winners')) || null,
+      quizWeeklyHistory: JSON.parse(localStorage.getItem('icon_quiz_weekly_history')) || null,
+      selectedQuizWeek: '',
+      questSync: JSON.parse(localStorage.getItem('icon_quest_sync')) || null,
       quizUpdatedDates: JSON.parse(localStorage.getItem('icon_quiz_dates')) || [],
       quizMonthlyScores: JSON.parse(localStorage.getItem('icon_quiz_monthly')) || {},
       books: JSON.parse(localStorage.getItem('icon_books')) || [],
@@ -1752,6 +1782,7 @@
       renderStudentProjectsSection();
       renderLeaderboards();
       fetchQuizWeeklyToppers(false);
+      fetchQuestLiveSync();
 
       const myClubs = APP.config.clubs.filter(c => c.leaderId === st.id);
       if (myClubs.length > 0) {
@@ -1861,7 +1892,7 @@
           if (item.key === 'quran') {
             extraFields = `
               <div class="mt-2.5 pt-2.5 border-t border-slate-200/70 grid grid-cols-1 sm:grid-cols-4 gap-2">
-                <input type="text" id="di-quran-surah" placeholder="Surah Name (സൂറത്ത്)" class="sm:col-span-2 text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none" />
+                <select id="di-quran-surah" class="sm:col-span-2 text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-semibold outline-none"><option value="">-- Select Surah (സൂറത്ത് തിരഞ്ഞെടുക്കുക) --</option><option value="1. Al-Fatiha (الفاتحة)">1. Al-Fatiha (الفاتحة)</option><option value="2. Al-Baqarah (البقرة)">2. Al-Baqarah (البقرة)</option><option value="3. Ali 'Imran (آل عمران)">3. Ali 'Imran (آل عمران)</option><option value="4. An-Nisa (النساء)">4. An-Nisa (النساء)</option><option value="5. Al-Ma'idah (المائدة)">5. Al-Ma'idah (المائدة)</option><option value="6. Al-An'am (الأنعام)">6. Al-An'am (الأنعام)</option><option value="7. Al-A'raf (الأعراف)">7. Al-A'raf (الأعراف)</option><option value="8. Al-Anfal (الأنفال)">8. Al-Anfal (الأنفال)</option><option value="9. At-Tawbah (التوبة)">9. At-Tawbah (التوبة)</option><option value="10. Yunus (يونس)">10. Yunus (يونس)</option><option value="11. Hud (هود)">11. Hud (هود)</option><option value="12. Yusuf (يوسف)">12. Yusuf (يوسف)</option><option value="13. Ar-Ra'd (الرعد)">13. Ar-Ra'd (الرعد)</option><option value="14. Ibrahim (إبراهيم)">14. Ibrahim (إبراهيم)</option><option value="15. Al-Hijr (الحجر)">15. Al-Hijr (الحجر)</option><option value="16. An-Nahl (النحل)">16. An-Nahl (النحل)</option><option value="17. Al-Isra (الإسراء)">17. Al-Isra (الإسراء)</option><option value="18. Al-Kahf (الكهف)">18. Al-Kahf (الكهف)</option><option value="19. Maryam (مريم)">19. Maryam (مريم)</option><option value="20. Taha (طه)">20. Taha (طه)</option><option value="21. Al-Anbya (الأنبياء)">21. Al-Anbya (الأنبياء)</option><option value="22. Al-Hajj (الحج)">22. Al-Hajj (الحج)</option><option value="23. Al-Mu'minun (المؤمنون)">23. Al-Mu'minun (المؤمنون)</option><option value="24. An-Nur (النور)">24. An-Nur (النور)</option><option value="25. Al-Furqan (الفرقان)">25. Al-Furqan (الفرقان)</option><option value="26. Ash-Shu'ara (الشعراء)">26. Ash-Shu'ara (الشعراء)</option><option value="27. An-Naml (النمل)">27. An-Naml (النمل)</option><option value="28. Al-Qasas (القصص)">28. Al-Qasas (القصص)</option><option value="29. Al-'Ankabut (العنكبوت)">29. Al-'Ankabut (العنكبوت)</option><option value="30. Ar-Rum (الروم)">30. Ar-Rum (الروم)</option><option value="31. Luqman (لقمان)">31. Luqman (لقمان)</option><option value="32. As-Sajdah (السجدة)">32. As-Sajdah (السجدة)</option><option value="33. Al-Ahzab (الأحزاب)">33. Al-Ahzab (الأحزاب)</option><option value="34. Saba (سبأ)">34. Saba (سبأ)</option><option value="35. Fatir (فاطر)">35. Fatir (فاطر)</option><option value="36. Ya-Sin (يس)">36. Ya-Sin (يس)</option><option value="37. As-Saffat (الصافات)">37. As-Saffat (الصافات)</option><option value="38. Sad (ص)">38. Sad (ص)</option><option value="39. Az-Zumar (الزمر)">39. Az-Zumar (الزمر)</option><option value="40. Ghafir (غافر)">40. Ghafir (غافر)</option><option value="41. Fussilat (فصلت)">41. Fussilat (فصلت)</option><option value="42. Ash-Shuraa (الشورى)">42. Ash-Shuraa (الشورى)</option><option value="43. Az-Zukhruf (الزخرف)">43. Az-Zukhruf (الزخرف)</option><option value="44. Ad-Dukhan (الدخان)">44. Ad-Dukhan (الدخان)</option><option value="45. Al-Jathiyah (الجاثية)">45. Al-Jathiyah (الجاثية)</option><option value="46. Al-Ahqaf (الأحقاف)">46. Al-Ahqaf (الأحقاف)</option><option value="47. Muhammad (محمد)">47. Muhammad (محمد)</option><option value="48. Al-Fath (الفتح)">48. Al-Fath (الفتح)</option><option value="49. Al-Hujurat (الحجرات)">49. Al-Hujurat (الحجرات)</option><option value="50. Qaf (ق)">50. Qaf (ق)</option><option value="51. Adh-Dhariyat (الذاريات)">51. Adh-Dhariyat (الذاريات)</option><option value="52. At-Tur (الطور)">52. At-Tur (الطور)</option><option value="53. An-Najm (النجم)">53. An-Najm (النجم)</option><option value="54. Al-Qamar (القمر)">54. Al-Qamar (القمر)</option><option value="55. Ar-Rahman (الرحمن)">55. Ar-Rahman (الرحمن)</option><option value="56. Al-Waqi'ah (الواقعة)">56. Al-Waqi'ah (الواقعة)</option><option value="57. Al-Hadid (الحديد)">57. Al-Hadid (الحديد)</option><option value="58. Al-Mujadila (المجادلة)">58. Al-Mujadila (المجادلة)</option><option value="59. Al-Hashr (الحشر)">59. Al-Hashr (الحشر)</option><option value="60. Al-Mumtahanah (الممتحنة)">60. Al-Mumtahanah (الممتحنة)</option><option value="61. As-Saf (الصف)">61. As-Saf (الصف)</option><option value="62. Al-Jumu'ah (الجمعة)">62. Al-Jumu'ah (الجمعة)</option><option value="63. Al-Munafiqun (المنافقون)">63. Al-Munafiqun (المنافقون)</option><option value="64. At-Taghabun (التغابن)">64. At-Taghabun (التغابن)</option><option value="65. At-Talaq (الطلاق)">65. At-Talaq (الطلاق)</option><option value="66. At-Tahrim (التحريم)">66. At-Tahrim (التحريم)</option><option value="67. Al-Mulk (الملك)">67. Al-Mulk (الملك)</option><option value="68. Al-Qalam (القلم)">68. Al-Qalam (القلم)</option><option value="69. Al-Haqqah (الحاقة)">69. Al-Haqqah (الحاقة)</option><option value="70. Al-Ma'arij (المعارج)">70. Al-Ma'arij (المعارج)</option><option value="71. Nuh (نوح)">71. Nuh (نوح)</option><option value="72. Al-Jinn (الجن)">72. Al-Jinn (الجن)</option><option value="73. Al-Muzzammil (المزمل)">73. Al-Muzzammil (المزمل)</option><option value="74. Al-Muddaththir (المدثر)">74. Al-Muddaththir (المدثر)</option><option value="75. Al-Qiyamah (القيامة)">75. Al-Qiyamah (القيامة)</option><option value="76. Al-Insan (الإنسان)">76. Al-Insan (الإنسان)</option><option value="77. Al-Mursalat (المرسلات)">77. Al-Mursalat (المرسلات)</option><option value="78. An-Naba (النبأ)">78. An-Naba (النبأ)</option><option value="79. An-Nazi'at (النازعات)">79. An-Nazi'at (النازعات)</option><option value="80. 'Abasa (عبس)">80. 'Abasa (عبس)</option><option value="81. At-Takwir (التكوير)">81. At-Takwir (التكوير)</option><option value="82. Al-Infitar (الانفطار)">82. Al-Infitar (الانفطار)</option><option value="83. Al-Mutaffifin (المطففين)">83. Al-Mutaffifin (المطففين)</option><option value="84. Al-Inshiqaq (الانشقاق)">84. Al-Inshiqaq (الانشقاق)</option><option value="85. Al-Buruj (البروج)">85. Al-Buruj (البروج)</option><option value="86. At-Tariq (الطارق)">86. At-Tariq (الطارق)</option><option value="87. Al-A'la (الأعلى)">87. Al-A'la (الأعلى)</option><option value="88. Al-Ghashiyah (الغاشية)">88. Al-Ghashiyah (الغاشية)</option><option value="89. Al-Fajr (الفجر)">89. Al-Fajr (الفجر)</option><option value="90. Al-Balad (البلد)">90. Al-Balad (البلد)</option><option value="91. Ash-Shams (الشمس)">91. Ash-Shams (الشمس)</option><option value="92. Al-Layl (الليل)">92. Al-Layl (الليل)</option><option value="93. Ad-Duhaa (الضحى)">93. Ad-Duhaa (الضحى)</option><option value="94. Ash-Sharh (الشرح)">94. Ash-Sharh (الشرح)</option><option value="95. At-Tin (التين)">95. At-Tin (التين)</option><option value="96. Al-'Alaq (العلق)">96. Al-'Alaq (العلق)</option><option value="97. Al-Qadr (القدر)">97. Al-Qadr (القدر)</option><option value="98. Al-Bayyinah (البينة)">98. Al-Bayyinah (البينة)</option><option value="99. Az-Zalzalah (الزلزلة)">99. Az-Zalzalah (الزلزلة)</option><option value="100. Al-'Adiyat (العاديات)">100. Al-'Adiyat (العاديات)</option><option value="101. Al-Qari'ah (القارعة)">101. Al-Qari'ah (القارعة)</option><option value="102. At-Takathur (التكاثر)">102. At-Takathur (التكاثر)</option><option value="103. Al-'Asr (العصر)">103. Al-'Asr (العصر)</option><option value="104. Al-Humazah (الهمزة)">104. Al-Humazah (الهمزة)</option><option value="105. Al-Fil (الفيل)">105. Al-Fil (الفيل)</option><option value="106. Quraysh (قريش)">106. Quraysh (قريش)</option><option value="107. Al-Ma'un (الماعون)">107. Al-Ma'un (الماعون)</option><option value="108. Al-Kawthar (الكوثر)">108. Al-Kawthar (الكوثر)</option><option value="109. Al-Kafirun (الكافرون)">109. Al-Kafirun (الكافرون)</option><option value="110. An-Nasr (النصر)">110. An-Nasr (النصر)</option><option value="111. Al-Masad (المسد)">111. Al-Masad (المسد)</option><option value="112. Al-Ikhlas (الإخلاص)">112. Al-Ikhlas (الإخلاص)</option><option value="113. Al-Falaq (الفلق)">113. Al-Falaq (الفلق)</option><option value="114. An-Nas (الناس)">114. An-Nas (الناس)</option></select>
                 <select id="di-quran-unit" class="text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-semibold outline-none">
                   <option value="Ayah">Ayah (ആയത്ത്)</option>
                   <option value="Page">Page (പേജ്)</option>
@@ -1884,12 +1915,15 @@
               </div>`;
           } else if (item.key === 'reading') {
             extraFields = `
-              <div class="mt-2.5 pt-2.5 border-t border-slate-200/70 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input type="text" id="di-reading-book" placeholder="Book Name (പുസ്തകത്തിന്റെ പേര്)" class="sm:col-span-2 text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none" />
-                <div class="flex items-center gap-1">
-                  <input type="number" min="1" id="di-reading-from" placeholder="From Pg" class="w-full text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-center outline-none" />
-                  <span class="text-slate-400 text-xs">-</span>
-                  <input type="number" min="1" id="di-reading-to" placeholder="To Pg" class="w-full text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-center outline-none" />
+              <div class="mt-2.5 pt-2.5 border-t border-slate-200/70 space-y-1.5">
+                <div id="di-reading-req-note" class="text-[10px] font-semibold text-slate-500">0 പേജ് ആണെങ്കിൽ പുസ്തകത്തിന്റെ പേരും പേജ് നമ്പറും നൽകേണ്ടതില്ല.</div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input type="text" id="di-reading-book" placeholder="Book Name (പുസ്തകത്തിന്റെ പേര്)" class="sm:col-span-2 text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none" />
+                  <div class="flex items-center gap-1">
+                    <input type="number" min="1" id="di-reading-from" placeholder="From Pg" class="w-full text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-center outline-none" />
+                    <span class="text-slate-400 text-xs">-</span>
+                    <input type="number" min="1" id="di-reading-to" placeholder="To Pg" class="w-full text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-center outline-none" />
+                  </div>
                 </div>
               </div>`;
           }
@@ -1940,6 +1974,17 @@
         }
       });
       document.getElementById('daily-live-pts').textContent = total;
+      const rVal = Number(document.getElementById('di-reading')?.value || 0);
+      const rNote = document.getElementById('di-reading-req-note');
+      if (rNote) {
+        if (rVal > 0) {
+          rNote.textContent = '* Required: പുസ്തകത്തിന്റെ പേരും പേജ് നമ്പറും (From - To) നിർബന്ധമായും നൽകുക.';
+          rNote.className = 'text-[10px] font-bold text-amber-700';
+        } else {
+          rNote.textContent = '0 പേജ് ആണെങ്കിൽ പുസ്തകത്തിന്റെ പേരും പേജ് നമ്പറും നൽകേണ്ടതില്ല.';
+          rNote.className = 'text-[10px] font-semibold text-slate-500';
+        }
+      }
       return total;
     }
 
@@ -1962,8 +2007,16 @@
         else el.value = details[item.key] || 0;
       });
       const qm = details.quranMeta || {};
-      if (document.getElementById('di-quran-surah')) {
-        document.getElementById('di-quran-surah').value = qm.surah || '';
+      const surahEl = document.getElementById('di-quran-surah');
+      if (surahEl) {
+        const savedSurah = qm.surah || '';
+        if (savedSurah && !Array.from(surahEl.options).some(o => o.value === savedSurah)) {
+          const opt = document.createElement('option');
+          opt.value = savedSurah;
+          opt.textContent = savedSurah;
+          surahEl.appendChild(opt);
+        }
+        surahEl.value = savedSurah;
         document.getElementById('di-quran-unit').value = qm.unit || 'Ayah';
         document.getElementById('di-quran-from').value = qm.from || '';
         document.getElementById('di-quran-to').value = qm.to || '';
@@ -2023,8 +2076,14 @@
       const rBook = (document.getElementById('di-reading-book')?.value || '').trim();
       const rFrom = (document.getElementById('di-reading-from')?.value || '').trim();
       const rTo = (document.getElementById('di-reading-to')?.value || '').trim();
-      if ((Number(details.reading) || 0) > 0 && (!rBook || !rFrom || !rTo)) {
-        return alert('Extra Reading പേജുകൾ രേഖപ്പെടുത്തുമ്പോൾ പുസ്തകത്തിന്റെ പേരും ഏത് പേജ് മുതൽ ഏത് വരെയാണെന്നും കൂടി നൽകുക.');
+      const rPages = Number(details.reading) || 0;
+      if (rPages > 0) {
+        if (!rBook || !rFrom || !rTo) {
+          return alert('Extra Reading പേജുകൾ രേഖപ്പെടുത്തുമ്പോൾ പുസ്തകത്തിന്റെ പേരും ഏത് പേജ് മുതൽ ഏത് വരെയാണെന്നും കൂടി നിർബന്ധമായും നൽകുക.');
+        }
+        if (Number(rFrom) < 1 || Number(rTo) < Number(rFrom)) {
+          return alert('Extra Reading പേജ് നമ്പറുകൾ ശരിയായ രൂപത്തിൽ നൽകുക (To Page, From Page-നേക്കാൾ കുറവായിരിക്കരുത്).');
+        }
       }
       details.readingMeta = { book: rBook, from: rFrom, to: rTo };
 
@@ -2517,19 +2576,22 @@
             method: 'POST',
             redirect: 'follow',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'evaluateBookReview', row })
+            body: JSON.stringify({ action: 'evaluateBookReview', skipAutoBonus: true, row })
           });
           const json = await res.json();
           if (json && json.status === 'success' && json.row) {
             const savedRow = json.row;
+            savedRow.Status = 'Pending';
+            const suggestedBonus = Number(savedRow.AwardedBonus) > 0 ? Number(savedRow.AwardedBonus) : 5;
+            savedRow.AwardedBonus = suggestedBonus;
+            if (json.bonusRow && json.bonusRow.ID) {
+              APP.bonusLogs = (APP.bonusLogs || []).filter(x => x.ID !== json.bonusRow.ID);
+              apiCall({ action: 'deleteBonusLog', id: json.bonusRow.ID });
+            }
+            apiCall({ action: 'saveBook', row: savedRow });
             const bIdx = APP.books.findIndex(x => x.ID === savedRow.ID);
             if (bIdx >= 0) APP.books[bIdx] = savedRow; else APP.books.push(savedRow);
 
-            if (json.bonusRow) {
-              const bnIdx = (APP.bonusLogs || []).findIndex(x => x.ID === json.bonusRow.ID);
-              if (bnIdx >= 0) APP.bonusLogs[bnIdx] = json.bonusRow;
-              else { APP.bonusLogs = APP.bonusLogs || []; APP.bonusLogs.push(json.bonusRow); }
-            }
             persistLocal();
             setSyncStatus('Synced', 'emerald');
             e.target.reset();
@@ -2538,9 +2600,9 @@
             renderLeaderboards();
             renderStudentProfile();
             if (json.aiEvaluated) {
-              alert(`🤖 Gemini AI Evaluation Complete!\n\n• Mark: ${savedRow.AIMark} / 100\n• Bonus Awarded: +${savedRow.AwardedBonus} pts\n• AI Feedback: ${savedRow.AIFeedback}`);
+              alert(`🤖 Gemini AI Evaluation Complete!\n\n• AI Mark: ${savedRow.AIMark} / 100\n• Suggested Bonus: +${suggestedBonus} pts (ഉസ്താദ് അപ്രൂവ് ചെയ്തതിന് ശേഷം മാത്രം പോയിന്റ് ലഭിക്കും)\n• AI Feedback: ${savedRow.AIFeedback}`);
             } else {
-              alert(`Book review saved! (AI evaluation pending: ${json.aiError || 'Offline'}). Waiting for Ustad review.`);
+              alert(`Book review saved! (AI evaluation pending: ${json.aiError || 'Offline'}). Waiting for Ustad approval.`);
             }
             return;
           }
@@ -2747,6 +2809,7 @@
       renderUstadFinanceOverview();
       renderUstadClubsEditor();
       renderUstadStudents();
+      fetchQuestLiveSync();
       renderUstadFines();
       renderUstadQuizFines();
       fetchQuizWeeklyToppers(false);
@@ -3605,6 +3668,213 @@
       alert('Daily Newspaper Quiz URL saved!');
     }
 
+    const STUDENT_CLASS_MAP = {
+      ST001: 'General', ST002: 'General', ST004: 'General',
+      ST003: 'Plus Two', ST005: 'Plus Two', ST006: 'Plus Two', ST007: 'Plus Two',
+      ST008: 'Plus Two', ST009: 'Plus Two', ST010: 'Plus Two', ST011: 'Plus Two',
+      ST012: 'Plus Two', ST013: 'Plus Two', ST015: 'Plus Two',
+      ST014: 'Plus One',
+      ST016: 'Class 10', ST017: 'Class 10', ST018: 'Class 10',
+      ST019: 'Class 9', ST020: 'Class 9', ST021: 'Class 9', ST022: 'Class 9',
+      ST023: 'Class 9', ST024: 'Class 9',
+      ST025: 'Class 8', ST026: 'Class 8', ST027: 'Class 8', ST028: 'Class 8'
+    };
+
+    function getStudentClassLevel(studentId) {
+      return STUDENT_CLASS_MAP[studentId] || 'General';
+    }
+
+    async function fetchQuestLiveSync(notify = false) {
+      renderStudentQuestSyncUI();
+      renderUstadQuestImportOptions();
+      try {
+        const res = await fetch(`${APP.quizScriptUrl}?action=getIconSync&t=${Date.now()}`);
+        const data = await res.json();
+        if (data && data.status === 'ok') {
+          APP.questSync = data;
+          localStorage.setItem('icon_quest_sync', JSON.stringify(data));
+          renderStudentQuestSyncUI();
+          if (APP.user && APP.user.role === 'ustad') {
+            renderUstadStudents();
+            renderUstadQuestImportOptions();
+            if (notify) alert('✅ i-Quest Live Marks & Status synced!');
+          }
+        }
+      } catch (e) {
+        console.warn('i-Quest live sync skipped:', e);
+        if (notify) alert('Could not reach i-Quest server right now.');
+      }
+    }
+
+    function renderUstadQuestImportOptions() {
+      const sel = document.getElementById('iquest-import-select');
+      if (!sel) return;
+      const sync = APP.questSync;
+      const results = (sync && Array.isArray(sync.examResults)) ? sync.examResults : [];
+      if (results.length === 0) {
+        sel.innerHTML = `<option value="">No graded i-Quest exams found yet</option>`;
+        return;
+      }
+      const groups = new Map();
+      results.forEach(r => {
+        const key = r.testId || `${r.category}_${r.topic}`;
+        if (!groups.has(key)) {
+          groups.set(key, { testId: key, category: r.category || 'Exam', topic: r.topic || key, classLevel: r.classLevel || 'All', count: 0 });
+        }
+        groups.get(key).count += 1;
+      });
+      sel.innerHTML = `<option value="">-- Select i-Quest Exam to Import --</option>` + Array.from(groups.values()).map(g =>
+        `<option value="${String(g.testId).replace(/"/g, '&quot;')}">${g.category} • ${g.classLevel} — ${g.topic} (${g.count} graded)</option>`
+      ).join('');
+    }
+
+    function importQuestExamToIcon() {
+      const testId = document.getElementById('iquest-import-select')?.value;
+      if (!testId) return alert('Select an i-Quest exam first!');
+      const term = (document.getElementById('iquest-import-term')?.value || '').trim() || 'i-Quest Exam';
+      const results = (APP.questSync && Array.isArray(APP.questSync.examResults))
+        ? APP.questSync.examResults.filter(r => (r.testId || `${r.category}_${r.topic}`) === testId)
+        : [];
+      if (results.length === 0) return alert('No student results found for this exam.');
+
+      const first = results[0];
+      const subject = `${first.topic || testId}${first.category ? ' (' + first.category + ')' : ''}`;
+      const maxMarks = Math.max(...results.map(r => Number(r.maxMarks) || 0), 1);
+
+      const byBatch = {};
+      results.forEach(r => {
+        const sid = String(r.studentId || '').toUpperCase();
+        const stObj = APP.config.students.find(s => s.id === sid);
+        const batch = stObj ? stObj.batch : (r.classLevel || 'General');
+        if (!byBatch[batch]) byBatch[batch] = {};
+        byBatch[batch][sid] = Number(r.score) || 0;
+      });
+
+      let importedCount = 0;
+      Object.keys(byBatch).forEach(batch => {
+        const id = `${term}_${batch}_${subject}`;
+        const existingIdx = APP.examResults.findIndex(r => r.id === id);
+        const record = {
+          id,
+          term,
+          batch,
+          subject,
+          maxMarks,
+          marks: byBatch[batch],
+          published: true,
+          publishedDate: todayStr(),
+          publishedBy: `${APP.user.data.name} (i-Quest)`
+        };
+        if (existingIdx >= 0) APP.examResults[existingIdx] = record;
+        else APP.examResults.push(record);
+        apiCall({ action: 'saveExamResult', row: record });
+        importedCount += Object.keys(byBatch[batch]).length;
+      });
+
+      persistLocal();
+      renderPublishedExamsList();
+      renderUstadExamGrid();
+      renderLeaderboards();
+      alert(`✅ Imported ${importedCount} student marks for "${subject}" into i-CON Exam Results & Progress Report!`);
+    }
+
+    function renderStudentQuestSyncUI() {
+      if (!APP.user || APP.user.role !== 'student') return;
+      const st = APP.user.data;
+      const sync = APP.questSync;
+      const badgesEl = document.getElementById('st-quest-live-badges');
+      const marksEl = document.getElementById('st-quest-marks-section');
+      if (!sync) {
+        if (badgesEl) badgesEl.innerHTML = `<span class="text-[10px] font-bold bg-slate-950/15 text-slate-900 px-2 py-0.5 rounded-full">Syncing i-Quest status...</span>`;
+        return;
+      }
+
+      const stClass = getStudentClassLevel(st.id);
+      const dq = sync.activeDailyQuiz || {};
+      const dqSubs = Array.isArray(dq.submissions) ? dq.submissions : [];
+      const myDqSub = dqSubs.find(x => x.studentId === st.id);
+      const activeExams = (Array.isArray(sync.activeExams) ? sync.activeExams : []).filter(ex => {
+        if (!ex.isActive) return false;
+        return !ex.classLevel || ex.classLevel === 'All' || ex.classLevel === stClass;
+      });
+      const allResults = Array.isArray(sync.examResults) ? sync.examResults : [];
+      const myResults = allResults.filter(r => r.studentId === st.id);
+
+      if (badgesEl) {
+        const badges = [];
+        if (myDqSub) {
+          badges.push(`<span class="text-[10px] font-extrabold bg-emerald-700 text-white px-2.5 py-0.5 rounded-full">✅ Quiz Attended (${myDqSub.score}/${myDqSub.maxMarks})</span>`);
+        } else if (dq.isActive) {
+          badges.push(`<span class="text-[10px] font-extrabold bg-red-600 text-white px-2.5 py-0.5 rounded-full animate-pulse">⏳ Quiz Pending (Live Now)</span>`);
+        } else {
+          badges.push(`<span class="text-[10px] font-bold bg-slate-950/15 text-slate-900 px-2.5 py-0.5 rounded-full">Daily Quiz: Standby</span>`);
+        }
+
+        activeExams.forEach(ex => {
+          const done = myResults.find(r => r.testId === ex.testId);
+          const catLabel = ex.category || 'Exam';
+          if (done) {
+            badges.push(`<span class="text-[10px] font-extrabold bg-emerald-700 text-white px-2.5 py-0.5 rounded-full">✅ ${catLabel} Done: ${ex.topic} (${done.score}/${done.maxMarks})</span>`);
+          } else {
+            badges.push(`<button type="button" onclick="openQuizAppForStudent()" class="text-[10px] font-extrabold bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-0.5 rounded-full shadow-sm transition">⏳ ${catLabel} Pending: ${ex.topic} →</button>`);
+          }
+        });
+        badgesEl.innerHTML = badges.join('');
+      }
+
+      if (marksEl) {
+        const sum = (sync.studentSummary && sync.studentSummary[st.id]) || null;
+        if (!sum && myResults.length === 0) {
+          marksEl.classList.add('hidden');
+          return;
+        }
+        marksEl.classList.remove('hidden');
+        const s = sum || { dailyQuizScore: 0, examPortalScore: 0, risalaScore: 0, bookTestScore: 0, languageDaysMastered: 0, totalQuestPoints: 0 };
+        const recentHtml = myResults.slice(-4).reverse().map(r => `
+          <div class="flex items-center justify-between text-xs bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
+            <div>
+              <span class="font-bold text-slate-800">${r.topic || r.testId}</span>
+              <span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">${r.category || 'Exam'}</span>
+            </div>
+            <div class="font-extrabold text-emerald-700">${r.score} / ${r.maxMarks}</div>
+          </div>
+        `).join('');
+
+        marksEl.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-extrabold text-sm text-indigo-900">🎓 i-Quest Live Marks &amp; Progress</h3>
+              <p class="text-[11px] text-slate-500">Class: <b>${stClass}</b> • Auto-synced from i-Quest Sheet</p>
+            </div>
+            <span class="text-xs font-black bg-indigo-600 text-white px-2.5 py-1 rounded-full">${s.totalQuestPoints || 0} Quest Pts</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+            <div class="bg-amber-50 border border-amber-100 rounded-xl p-2">
+              <div class="text-[10px] font-bold text-amber-700">Daily Quiz</div>
+              <div class="text-base font-black text-amber-900">${s.dailyQuizScore || 0}</div>
+            </div>
+            <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-2">
+              <div class="text-[10px] font-bold text-indigo-700">Exam Portal</div>
+              <div class="text-base font-black text-indigo-900">${s.examPortalScore || 0}</div>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-2">
+              <div class="text-[10px] font-bold text-emerald-700">Risala Quiz</div>
+              <div class="text-base font-black text-emerald-900">${s.risalaScore || 0}</div>
+            </div>
+            <div class="bg-sky-50 border border-sky-100 rounded-xl p-2">
+              <div class="text-[10px] font-bold text-sky-700">Book Test</div>
+              <div class="text-base font-black text-sky-900">${s.bookTestScore || 0}</div>
+            </div>
+            <div class="bg-purple-50 border border-purple-100 rounded-xl p-2 col-span-2 sm:col-span-1">
+              <div class="text-[10px] font-bold text-purple-700">Lang Days</div>
+              <div class="text-base font-black text-purple-900">${s.languageDaysMastered || 0}</div>
+            </div>
+          </div>
+          ${recentHtml ? `<div class="space-y-1.5 pt-1"><div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Recent i-Quest Results</div>${recentHtml}</div>` : ''}
+        `;
+      }
+    }
+
     function openQuizAppForStudent() {
       const st = APP.user.data;
       const baseUrl = APP.quizUrl || 'https://ishaapdm-ship-it.github.io/i-quiz./';
@@ -3621,30 +3891,69 @@
         const res = await fetch(`${APP.quizScriptUrl}?action=getState&t=${Date.now()}`);
         const data = await res.json();
         if (data && data.status === 'ok' && Array.isArray(data.history)) {
-          const now = new Date();
-          const day = now.getDay();
-          const diffToSat = day === 6 ? 0 : day + 1;
-          const sat = new Date(now);
-          sat.setDate(now.getDate() - diffToSat);
-          const weekStart = `${sat.getFullYear()}-${String(sat.getMonth() + 1).padStart(2, '0')}-${String(sat.getDate()).padStart(2, '0')}`;
+          const getSatWeekStart = (dateObj) => {
+            const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+            const day = d.getDay();
+            const diffToSat = day === 6 ? 0 : day + 1;
+            d.setDate(d.getDate() - diffToSat);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          };
+          const formatWeekRangeLabel = (satStr, curSatStr, lastSatStr) => {
+            const [y, m, d] = satStr.split('-').map(Number);
+            const sDate = new Date(y, m - 1, d);
+            const eDate = new Date(y, m - 1, d + 6);
+            const fmt = (dt) => dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+            const range = `${fmt(sDate)} – ${fmt(eDate)}`;
+            if (satStr === curSatStr) return `This Week (${range})`;
+            if (satStr === lastSatStr) return `Last Week (${range})`;
+            return `Week: ${range}`;
+          };
 
-          const winners = {};
-          ['Senior', 'Junior', 'Sub Junior'].forEach(cat => {
-            const totals = new Map();
-            data.history.forEach(h => {
-              if (h.category === cat && h.mode !== 'UNLOCKED' && h.mode !== 'IN_PROGRESS' && String(h.dateStr) >= weekStart) {
-                const sid = String(h.studentId).toUpperCase();
-                if (!totals.has(sid)) {
-                  totals.set(sid, { studentId: sid, name: h.name, team: h.team, score: 0, time: 0 });
-                }
-                const rec = totals.get(sid);
-                rec.score += Number(h.score) || 0;
-                rec.time += Number(h.timeTakenSeconds) || 0;
-              }
-            });
-            const ranked = Array.from(totals.values()).sort((a, b) => (b.score - a.score) || (a.time - b.time));
-            winners[cat] = ranked[0] || null;
+          const now = new Date();
+          const curWeekStart = getSatWeekStart(now);
+          const lastSatDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
+          const lastWeekStart = getSatWeekStart(lastSatDate);
+
+          const weekBuckets = {};
+          weekBuckets[curWeekStart] = { Senior: new Map(), Junior: new Map(), 'Sub Junior': new Map() };
+
+          data.history.forEach(h => {
+            if (h.mode === 'UNLOCKED' || h.mode === 'IN_PROGRESS') return;
+            const ds = formatCleanDate(h.dateStr || h.Date);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(ds)) return;
+            const [hy, hm, hd] = ds.split('-').map(Number);
+            const wk = getSatWeekStart(new Date(hy, hm - 1, hd));
+            if (!weekBuckets[wk]) {
+              weekBuckets[wk] = { Senior: new Map(), Junior: new Map(), 'Sub Junior': new Map() };
+            }
+            const cat = h.category;
+            if (!weekBuckets[wk][cat]) return;
+            const sid = String(h.studentId).toUpperCase();
+            if (!weekBuckets[wk][cat].has(sid)) {
+              weekBuckets[wk][cat].set(sid, { studentId: sid, name: h.name, team: h.team, score: 0, time: 0 });
+            }
+            const rec = weekBuckets[wk][cat].get(sid);
+            rec.score += Number(h.score) || 0;
+            rec.time += Number(h.timeTakenSeconds) || 0;
           });
+
+          const sortedWeeks = Object.keys(weekBuckets).sort((a, b) => b.localeCompare(a));
+          const byWeek = {};
+          sortedWeeks.forEach(wk => {
+            const wkObj = { label: formatWeekRangeLabel(wk, curWeekStart, lastWeekStart) };
+            ['Senior', 'Junior', 'Sub Junior'].forEach(cat => {
+              const ranked = Array.from(weekBuckets[wk][cat].values()).sort((a, b) => (b.score - a.score) || (a.time - b.time));
+              wkObj[cat] = ranked[0] || null;
+            });
+            byWeek[wk] = wkObj;
+          });
+
+          APP.quizWeeklyHistory = { weeks: sortedWeeks, byWeek };
+          localStorage.setItem('icon_quiz_weekly_history', JSON.stringify(APP.quizWeeklyHistory));
+          if (!APP.selectedQuizWeek || !byWeek[APP.selectedQuizWeek]) {
+            APP.selectedQuizWeek = curWeekStart;
+          }
+          const winners = byWeek[curWeekStart] || {};
 
           const bestPerDay = {};
           data.history.forEach(h => {
@@ -3703,10 +4012,26 @@
       }
     }
 
+    function onQuizWeekChange(wk) {
+      APP.selectedQuizWeek = wk;
+      renderQuizWeeklyToppersUI();
+    }
+
     function renderQuizWeeklyToppersUI() {
       const container = document.getElementById('icon-quiz-weekly-winners');
       if (!container) return;
-      const w = APP.quizWinners || {};
+      const sel = document.getElementById('quiz-week-select');
+      const hist = APP.quizWeeklyHistory;
+      let w = APP.quizWinners || {};
+      if (hist && Array.isArray(hist.weeks) && hist.weeks.length > 0) {
+        if (!APP.selectedQuizWeek || !hist.byWeek[APP.selectedQuizWeek]) {
+          APP.selectedQuizWeek = hist.weeks[0];
+        }
+        if (sel) {
+          sel.innerHTML = hist.weeks.map(wk => `<option value="${wk}" ${wk === APP.selectedQuizWeek ? 'selected' : ''}>${hist.byWeek[wk].label}</option>`).join('');
+        }
+        w = hist.byWeek[APP.selectedQuizWeek] || w;
+      }
       container.innerHTML = ['Senior', 'Junior', 'Sub Junior'].map(cat => {
         const top = w[cat];
         return `
@@ -3854,9 +4179,31 @@
       const q = (document.getElementById('st-search').value || '').toLowerCase();
       const list = APP.config.students.filter(s => s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q));
       const fineIdx = buildLogIndex();
+      const qSync = APP.questSync;
+      const dqSubs = (qSync && qSync.activeDailyQuiz && Array.isArray(qSync.activeDailyQuiz.submissions)) ? qSync.activeDailyQuiz.submissions : [];
+      const dqActive = !!(qSync && qSync.activeDailyQuiz && qSync.activeDailyQuiz.isActive);
+      const qExams = (qSync && Array.isArray(qSync.activeExams)) ? qSync.activeExams.filter(e => e.isActive) : [];
+      const qResults = (qSync && Array.isArray(qSync.examResults)) ? qSync.examResults : [];
       document.getElementById('ust-students-list').innerHTML = list.map(s => {
         const sc = getStudentScores(s.id);
         const sf = getStudentFines(s.id, fineIdx);
+        let qBadge = '';
+        if (qSync) {
+          const stClass = getStudentClassLevel(s.id);
+          const didDq = dqSubs.some(x => x.studentId === s.id);
+          const dqTag = didDq ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">Quiz:✅</span>' : (dqActive ? '<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-bold">Quiz:⏳</span>' : '');
+          const myActiveExams = qExams.filter(ex => !ex.classLevel || ex.classLevel === 'All' || ex.classLevel === stClass);
+          let exTag = '';
+          if (myActiveExams.length > 0) {
+            const pendingCount = myActiveExams.filter(ex => !qResults.some(r => r.testId === ex.testId && r.studentId === s.id)).length;
+            exTag = pendingCount === 0
+              ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">Exam:✅</span>'
+              : `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold">Exam:⏳(${pendingCount})</span>`;
+          }
+          const qPts = qSync.studentSummary && qSync.studentSummary[s.id] ? qSync.studentSummary[s.id].totalQuestPoints : 0;
+          const ptsTag = qPts > 0 ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Q:${qPts}</span>` : '';
+          qBadge = [dqTag, exTag, ptsTag].filter(Boolean).join(' ');
+        }
         return `
           <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -3865,6 +4212,7 @@
                 <span class="px-2 py-0.5 rounded bg-slate-100 font-semibold">${s.category}</span> • 
                 <span class="px-2 py-0.5 rounded bg-teal-50 text-brand font-semibold">${s.batch}</span> • 
                 <span class="font-semibold text-slate-600">${s.team}</span>
+                ${qBadge ? `<span class="ml-1 inline-flex items-center gap-1">${qBadge}</span>` : ''}
               </div>
             </div>
             <div class="flex items-center gap-1.5">
@@ -5349,19 +5697,24 @@
     }
     function approveBookSummary(id) {
       const b = APP.books.find(x => x.ID === id); if (!b) return;
+      const inp = document.getElementById('book-bonus-' + id);
+      const pts = Math.max(0, Number(inp ? inp.value : (b.AwardedBonus || 5)) || 5);
       const before = getBonusTotal(b.StudentID);
-      b.Status = 'Approved'; b.ApprovedBy = APP.user.data.name; b.ApprovedDate = todayStr();
+      b.Status = 'Approved';
+      b.AwardedBonus = pts;
+      b.ApprovedBy = APP.user.data.name;
+      b.ApprovedDate = todayStr();
       const bid = 'BN_BOOK_' + id;
-      if (!(APP.bonusLogs || []).some(l => l.ID === bid)) {
-        const row = newBonusRow(b.StudentID, 5, 'Library book summary approved: ' + b.BookTitle, 'BookAuto', bid);
-        APP.bonusLogs.push(row);
-        apiCall({ action: 'saveBonusLog', row });
-      }
+      APP.bonusLogs = (APP.bonusLogs || []).filter(l => l.ID !== bid);
+      const row = newBonusRow(b.StudentID, pts, 'Book review approved: ' + b.BookTitle + (b.AIMark ? ` (AI: ${b.AIMark}/100)` : ''), 'BookAuto', bid);
+      APP.bonusLogs.push(row);
+      apiCall({ action: 'saveBonusLog', row });
       persistLocal();
       apiCall({ action: 'saveBook', row: b });
       refreshBonusViews();
+      renderLeaderboards();
       const crossed = BONUS_TIERS.filter(t => before < t.p && getBonusTotal(b.StudentID) >= t.p);
-      alert(`Approved! +5 bonus points to ${libStudentName(b.StudentID)}.` + (crossed.length ? '\n\n🎁 Reward Unlocked: ' + crossed.map(t => t.en).join(', ') : ''));
+      alert(`✅ Approved! +${pts} bonus points awarded to ${libStudentName(b.StudentID)}.` + (crossed.length ? '\n\n🎁 Reward Unlocked: ' + crossed.map(t => t.en).join(', ') : ''));
     }
     function rejectBookSummary(id) {
       const b = APP.books.find(x => x.ID === id); if (!b) return;
@@ -5409,7 +5762,7 @@
             </div>
             <div class="flex items-center gap-1 shrink-0">
               ${hasMark ? `<span class="px-2 py-0.5 bg-indigo-600 text-white rounded font-black text-[11px]">${b.AIMark}/100</span>` : ''}
-              ${isPending ? `<button type="button" onclick="approveBookSummary('${b.ID}')" class="px-2 py-1 bg-emerald-600 text-white rounded font-bold text-[10px]">Approve +5</button><button type="button" onclick="rejectBookSummary('${b.ID}')" class="px-2 py-1 bg-red-100 text-red-700 rounded font-bold text-[10px]">Reject</button>` : ''}
+              ${isPending ? `<input type="number" min="0" max="50" id="book-bonus-${b.ID}" value="${Number(b.AwardedBonus) > 0 ? Number(b.AwardedBonus) : 5}" class="w-12 text-center border border-emerald-300 rounded px-1 py-0.5 text-[10px] font-bold bg-white" title="Bonus Points" /><button type="button" onclick="approveBookSummary('${b.ID}')" class="px-2 py-1 bg-emerald-600 text-white rounded font-bold text-[10px]">Approve</button><button type="button" onclick="rejectBookSummary('${b.ID}')" class="px-2 py-1 bg-red-100 text-red-700 rounded font-bold text-[10px]">Reject</button>` : ''}
             </div>
           </div>
           <p class="text-[11px] text-slate-600">${libEsc(b.Summary)}</p>
