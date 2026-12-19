@@ -152,6 +152,9 @@
         </button>
       </div>
 
+      <!-- Hybrid AI Performance Mentor Card (Max 2 Gemini AI Calls / Day) -->
+      <div id="st-ai-mentor-card" class="hidden bg-gradient-to-br from-slate-900 via-teal-950 to-emerald-950 text-white rounded-2xl p-4 shadow-md border border-teal-700/40 space-y-2.5"></div>
+
       <!-- i-Quest Live Marks & Progress Card -->
       <div id="st-quest-marks-section" class="hidden bg-white rounded-2xl p-4 border-2 border-indigo-200 shadow-sm space-y-2.5"></div>
 
@@ -1816,6 +1819,7 @@
       loadDailyForDate();
 
       renderSpecialDayBanner();
+      renderStudentAIMentorCard();
       renderStudentExamResults();
       renderStudentFines();
       renderStudentDemeritBar();
@@ -2143,12 +2147,16 @@
       if (idx >= 0) APP.dailyLogs[idx] = row; else APP.dailyLogs.push(row);
       persistLocal();
       apiCall({ action: 'saveDaily', row });
+      const streakAwarded = (typeof checkDailyRoutineStreakBonus === 'function')
+        ? checkDailyRoutineStreakBonus(st.id, date)
+        : false;
       renderLeaderboards();
       renderStudentProfile();
       renderStudentFines();
+      if (typeof renderStudentBonusBar === 'function') renderStudentBonusBar();
       const fsv = getFineSettings();
       const isLate = fsv.startDate && date >= fsv.startDate && todayStr() > addDaysStr(date, Number(fsv.grace) || 0);
-      alert(`Saved! You earned ${pts} points for ${date}.` + (isLate ? `\n\n⚠️ This entry is late — a fine of ₹${fsv.amount} applies for ${date}.` : ''));
+      alert(`Saved! You earned ${pts} points for ${date}.` + (streakAwarded ? `\n\n🔥 7-Day Daily Routine Streak! +3 Bonus Points automatically added!` : '') + (isLate ? `\n\n⚠️ This entry is late — a fine of ₹${fsv.amount} applies for ${date}.` : ''));
     }
 
     // ================= STUDENT PROJECTS (ASSIGNED BY, SUBMIT TICKET, APPROVED BY) =================
@@ -2596,6 +2604,14 @@
     async function submitBookLog(e) {
       e.preventDefault();
       const st = APP.user.data;
+      const todayBooks = (APP.bookLogs || []).filter(b =>
+        String(b.StudentID) === String(st.id) &&
+        formatCleanDate(b.Date) === todayStr()
+      );
+      if (todayBooks.length >= 2) {
+        alert('ഒരു ദിവസം പരമാവധി 2 ബുക്ക് റിവ്യൂകൾ മാത്രമേ അപ്‌ലോഡ് ചെയ്യാൻ കഴിയൂ. നാളെ വീണ്ടും ശ്രമിക്കാം! 📚');
+        return;
+      }
       const btn = document.getElementById('bk-submit-btn');
       const origText = btn ? btn.textContent : '';
       if (btn) { btn.disabled = true; btn.textContent = '⏳ AI Evaluating Review...'; }
@@ -3762,6 +3778,7 @@
         if (data && data.status === 'ok') {
           APP.questSync = data;
           localStorage.setItem('icon_quest_sync', JSON.stringify(data));
+          if (typeof checkQuizFullScoreBonuses === 'function') checkQuizFullScoreBonuses(data);
           renderStudentQuestSyncUI();
           if (APP.user && APP.user.role === 'ustad') {
             renderUstadStudents();
@@ -4023,6 +4040,7 @@
 
           APP.quizWeeklyHistory = { weeks: sortedWeeks, byWeek };
           localStorage.setItem('icon_quiz_weekly_history', JSON.stringify(APP.quizWeeklyHistory));
+          if (typeof checkWeeklyQuizWinnerBonuses === 'function') checkWeeklyQuizWinnerBonuses(byWeek, curWeekStart);
           if (!APP.selectedQuizWeek || !byWeek[APP.selectedQuizWeek]) {
             APP.selectedQuizWeek = curWeekStart;
           }
@@ -4307,6 +4325,10 @@
         <div class="flex justify-between items-center border-b pb-2">
           <h3 class="font-extrabold text-brand">${s.name} (${s.id})</h3>
           <button onclick="document.getElementById('st-detail-modal').classList.add('hidden')" class="font-bold text-slate-400">✕</button>
+        </div>
+        <div class="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-[11px] text-teal-950 space-y-1">
+          <div class="font-extrabold text-teal-900">🤖 AI Performance Mentor Summary</div>
+          <div>${computeStudentMentorInsights(id).tips.slice(0, 3).map(t => `• ${t}`).join('<br/>')}</div>
         </div>
         <div class="text-xs space-y-1.5">
           <p><b>Category / Batch / Team:</b> ${s.category} • ${s.batch} • ${s.team}</p>
@@ -6042,6 +6064,311 @@
       apiCall({ action: 'saveConfig', config: APP.config });
       renderSpecialDayBanner();
       alert('Special Day Banner hidden from Student Home.');
+    }
+
+
+    // ================= HYBRID AI PERFORMANCE MENTOR (MAX 2 CALLS/DAY) =================
+    const MAX_AI_MENTOR_DAILY = 2;
+
+    function getMentorUsageKey(sid) {
+      return `icon_ai_mentor_usage_${sid}_${todayStr()}`;
+    }
+
+    function getMentorCacheKey(sid) {
+      return `icon_ai_mentor_reply_${sid}_${todayStr()}`;
+    }
+
+    function getMentorUsageCount(sid) {
+      return parseInt(localStorage.getItem(getMentorUsageKey(sid)) || '0', 10) || 0;
+    }
+
+    function computeStudentMentorInsights(sid) {
+      const today = todayStr();
+      const ym = today.slice(0, 7);
+      const myLogs = (APP.dailyLogs || []).filter(l => l.StudentID === sid);
+
+      const getDateMinus = (days) => {
+        const d = new Date();
+        d.setDate(d.getDate() - days);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+
+      let last3Pts = 0, prev3Pts = 0, last3Count = 0;
+      for (let i = 0; i < 3; i++) {
+        const ds = getDateMinus(i);
+        const log = myLogs.find(l => formatCleanDate(l.Date).startsWith(ds));
+        if (log) { last3Pts += Number(log.Points) || 0; last3Count++; }
+      }
+      for (let i = 3; i < 6; i++) {
+        const ds = getDateMinus(i);
+        const log = myLogs.find(l => formatCleanDate(l.Date).startsWith(ds));
+        if (log) prev3Pts += Number(log.Points) || 0;
+      }
+
+      const AI_MENTOR_LOW_MARK_PCT = 40;
+      const monthComps = (APP.competitions || []).filter(c => c.StudentID === sid && formatCleanDate(c.Date).startsWith(ym));
+      const monthBooks = (APP.bookLogs || []).filter(b => String(b.StudentID) === String(sid) && formatCleanDate(b.Date).startsWith(ym));
+      const sc = typeof getStudentScores === 'function' ? getStudentScores(sid) : { daily: 0, comp: 0 };
+
+      const qNorm = typeof normalizeQuestSync === 'function' ? normalizeQuestSync(APP.questSync) : null;
+      const sidUpper = String(sid || '').trim().toUpperCase();
+      const qSum = (qNorm && qNorm.studentSummary && (qNorm.studentSummary[sid] || qNorm.studentSummary[sidUpper])) || {};
+      const qPts = Number(qSum.totalQuestPoints) || 0;
+
+      // Detect low-scoring i-Quest exams & Daily Quizzes (< 40%)
+      const lowExams = [];
+      const lowQuizzes = [];
+      if (qNorm) {
+        (qNorm.examResults || []).forEach(r => {
+          const rSid = String(r.studentId || r.StudentID || '').trim().toUpperCase();
+          if (rSid !== sidUpper) return;
+          const score = Number(r.totalScore ?? r.score ?? r.obtainedMarks ?? 0);
+          const maxMarks = Number(r.maxMarks ?? r.totalMarks ?? 0);
+          if (maxMarks > 0) {
+            const pct = Math.round((score / maxMarks) * 100);
+            if (pct < AI_MENTOR_LOW_MARK_PCT) {
+              lowExams.push({
+                label: r.topic || r.subject || r.category || 'Exam',
+                score,
+                maxMarks,
+                pct
+              });
+            }
+          }
+        });
+        (qNorm.dailyQuizSubs || []).forEach(s => {
+          const sSid = String(s.studentId || s.StudentID || '').trim().toUpperCase();
+          if (sSid !== sidUpper) return;
+          const score = Number(s.score ?? s.Score ?? 0);
+          const maxMarks = Number(s.maxMarks ?? s.totalMarks ?? s.MaxMarks ?? 0);
+          if (maxMarks > 0) {
+            const pct = Math.round((score / maxMarks) * 100);
+            if (pct < AI_MENTOR_LOW_MARK_PCT) {
+              lowQuizzes.push({
+                date: formatCleanDate(s.dateStr || s.Date || ''),
+                score,
+                maxMarks,
+                pct
+              });
+            }
+          }
+        });
+      }
+
+      const tips = [];
+      if (lowExams.length > 0) {
+        const names = lowExams.slice(0, 3).map(e => `${e.label} (${e.score}/${e.maxMarks}, ${e.pct}%)`).join(', ');
+        tips.push(`⚠️ പരീക്ഷയിൽ 40%-ൽ കുറവ് മാർക്ക്: ${names}. ഈ വിഷയങ്ങൾ ഒന്ന് കൂടുതൽ റിവിഷൻ ചെയ്യാം!`);
+      }
+      if (lowQuizzes.length > 0) {
+        const latest = lowQuizzes[lowQuizzes.length - 1];
+        tips.push(`⚠️ Daily Quiz-ൽ 40%-ൽ കുറവ് സ്കോർ (${latest.score}/${latest.maxMarks}, ${latest.pct}%). അടുത്ത ക്വിസിൽ നന്നായി തയ്യാറെടുക്കാം!`);
+      }
+
+      if (last3Count === 0) {
+        tips.push('കഴിഞ്ഞ 3 ദിവസമായി Daily Routine രേഖപ്പെടുത്തിയിട്ടില്ല — ഇന്ന് ഖുർആനും മുഥാലഅയും ചേർത്ത് തുടങ്ങാം!');
+      } else if (prev3Pts > 0 && last3Pts < prev3Pts * 0.75) {
+        tips.push(`Daily Routine പോയിന്റിൽ ചെറിയ കുറവുണ്ട് (മുൻപ് ${prev3Pts} → ഇപ്പോൾ ${last3Pts}). അടുത്ത 3 ദിവസം ഒന്ന് ഉഷാറാക്കാം!`);
+      } else if (last3Pts >= prev3Pts && last3Pts > 0) {
+        tips.push(`Daily Routine-ൽ മികച്ച പുരോഗതി (${last3Pts} pts in last 3 days)! ഈ സ്ഥിരത തുടരൂ.`);
+      }
+
+      if (monthComps.length === 0) {
+        tips.push('ഈ മാസം Competitions-ൽ പങ്കാളിത്തം കാണുന്നില്ല — അടുത്ത പ്രോഗ്രാമിൽ പങ്കെടുത്ത് പോയിന്റ് കൂട്ടാം!');
+      } else {
+        tips.push(`ഈ മാസം ${monthComps.length} കോമ്പറ്റീഷനുകളിൽ പങ്കെടുത്തു (Comp Pts: ${sc.comp}). മിടുക്കൻ!`);
+      }
+
+      if (monthBooks.length === 0) {
+        tips.push('ഈ മാസം ഒരു Book Review എങ്കിലും സബ്മിറ്റ് ചെയ്താൽ ഉസ്താദിന്റെ അപ്രൂവലോടെ ബോണസ് പോയിന്റ് നേടാം.');
+      }
+
+      if (qPts > 0 && lowExams.length === 0 && lowQuizzes.length === 0) {
+        tips.push(`i-Quest-ൽ ഇതുവരെ ${qPts} പോയിന്റുകൾ നേടിയിട്ടുണ്ട്. Daily Quiz & Exam Portal മുടക്കരുത്!`);
+      }
+
+      return { tips, last3Pts, prev3Pts, monthComps: monthComps.length, monthBooks: monthBooks.length, qPts, dailyTotal: sc.daily, lowExams, lowQuizzes };
+    }
+
+    function renderStudentAIMentorCard() {
+      const card = document.getElementById('st-ai-mentor-card');
+      if (!card || !APP.user || APP.user.role !== 'student') return;
+      const sid = APP.user.data.id;
+      const info = computeStudentMentorInsights(sid);
+      const used = getMentorUsageCount(sid);
+      const left = Math.max(0, MAX_AI_MENTOR_DAILY - used);
+      const cachedReply = localStorage.getItem(getMentorCacheKey(sid)) || '';
+      const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+      card.classList.remove('hidden');
+      card.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-black uppercase tracking-wider text-amber-300">🤖 Smart AI Mentor</div>
+            <h3 class="font-extrabold text-sm">നിങ്ങളുടെ ഇന്നത്തെ പെർഫോമൻസ് വിലയിരുത്തൽ</h3>
+          </div>
+          <span class="text-[10px] font-bold px-2.5 py-1 rounded-full ${left > 0 ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-400/30' : 'bg-rose-500/25 text-rose-200 border border-rose-400/30'}">
+            AI Ask: ${left}/${MAX_AI_MENTOR_DAILY} left today
+          </span>
+        </div>
+        <div class="space-y-1 text-xs text-teal-50 leading-relaxed">
+          ${info.tips.slice(0, 3).map(t => `<div class="bg-white/10 rounded-xl px-3 py-1.5">• ${esc(t)}</div>`).join('')}
+        </div>
+        ${cachedReply ? `<div class="bg-amber-400/15 border border-amber-300/35 rounded-xl p-3 text-xs text-amber-50 leading-relaxed"><div class="text-[10px] font-black text-amber-300 uppercase mb-0.5">✨ Gemini AI Personal Advice</div>${esc(cachedReply)}</div>` : ''}
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button type="button" id="btn-ask-ai-mentor" onclick="askGeminiAIMentor()" ${left <= 0 ? 'disabled' : ''} class="flex-1 py-2 px-3 rounded-xl text-xs font-extrabold transition ${left > 0 ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow' : 'bg-white/15 text-slate-300 cursor-not-allowed'}">
+            ${left > 0 ? `✨ Ask Gemini AI Advice (${left} left today)` : 'Daily AI Limit Reached (2/2) — നാളെ വീണ്ടും നോക്കാം'}
+          </button>
+        </div>
+      `;
+    }
+
+    async function askGeminiAIMentor() {
+      if (!APP.user || APP.user.role !== 'student') return;
+      const st = APP.user.data;
+      const sid = st.id;
+      const used = getMentorUsageCount(sid);
+      if (used >= MAX_AI_MENTOR_DAILY) {
+        return alert('ഒരു ദിവസം പരമാവധി 2 തവണ മാത്രമേ AI ഉപദേശം ചോദിക്കാൻ കഴിയൂ. നാളെ വീണ്ടും ശ്രമിക്കാം!');
+      }
+
+      const btn = document.getElementById('btn-ask-ai-mentor');
+      if (btn) { btn.disabled = true; btn.textContent = '🤖 Thinking...'; }
+
+      const info = computeStudentMentorInsights(sid);
+      const apiKey = APP.questSync && APP.questSync.dailyQuiz && APP.questSync.dailyQuiz.settings
+        ? APP.questSync.dailyQuiz.settings.geminiApiKey
+        : '';
+
+      const prompt = `You are a warm, motivating Usthad/mentor at Isha-athussunna Dawa Dars. Write a short 3-sentence encouraging performance feedback in natural simple Malayalam directly addressing the student "${st.name}" based on their real data:
+- Last 3 days Daily Routine points: ${info.last3Pts} (previous 3 days: ${info.prev3Pts})
+- Total Daily Points: ${info.dailyTotal}
+- Competitions joined this month: ${info.monthComps}
+- Book reviews this month: ${info.monthBooks}
+- i-Quest Quiz & Exam points: ${info.qPts}
+- Low-scoring Exams (below 40%): ${info.lowExams && info.lowExams.length ? info.lowExams.map(e => `${e.label} (${e.score}/${e.maxMarks}, ${e.pct}%)`).join(', ') : 'None'}
+- Low-scoring Daily Quizzes (below 40%): ${info.lowQuizzes && info.lowQuizzes.length ? info.lowQuizzes.map(q => `${q.score}/${q.maxMarks} (${q.pct}%)`).join(', ') : 'None'}
+Highlight one strength and one specific area to improve. If any exam or quiz is below 40%, gently name that subject/exam and give practical study encouragement. Return ONLY the short Malayalam feedback message.`;
+
+      try {
+        let replyText = '';
+        if (apiKey) {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+          });
+          const json = await res.json();
+          replyText = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+        }
+        if (!replyText) {
+          replyText = `${st.name}, നിങ്ങളുടെ പഠനപ്രവർത്തനങ്ങൾ ശ്രദ്ധേയമാണ്. ${info.tips[0] || ''} ദിവസവും ചെറിയ ലക്ഷ്യങ്ങൾ വെച്ച് മുന്നേറിയാൽ മികച്ച നേട്ടങ്ങൾ ഉറപ്പാണ്!`;
+        }
+        localStorage.setItem(getMentorUsageKey(sid), String(used + 1));
+        localStorage.setItem(getMentorCacheKey(sid), replyText);
+        renderStudentAIMentorCard();
+      } catch (e) {
+        console.warn('AI Mentor error:', e);
+        const fallback = `${st.name}, ഇന്ന് Daily Routine കൃത്യമായി പൂർത്തിയാക്കാനും അടുത്ത കോമ്പറ്റീഷനിൽ പങ്കെടുക്കാനും ശ്രമിക്കൂ. നിങ്ങൾക്ക് ഉറപ്പായും മികച്ച പുരോഗതി നേടാൻ കഴിയും!`;
+        localStorage.setItem(getMentorUsageKey(sid), String(used + 1));
+        localStorage.setItem(getMentorCacheKey(sid), fallback);
+        renderStudentAIMentorCard();
+      }
+    }
+
+
+    // ================= AUTO-BONUS ENGINE (QUIZ + STREAK) =================
+    function awardAutoBonusOnce(sid, pts, reason, source, uniqueId) {
+      if (!sid || !uniqueId || !(Number(pts) > 0)) return false;
+      APP.bonusLogs = APP.bonusLogs || [];
+      if (APP.bonusLogs.some(l => String(l.ID) === String(uniqueId))) return false;
+      const row = newBonusRow(sid, Number(pts), reason, source, uniqueId);
+      APP.bonusLogs.push(row);
+      persistLocal();
+      apiCall({ action: 'saveBonusLog', row });
+      return true;
+    }
+
+    function checkDailyRoutineStreakBonus(sid, endDateStr) {
+      if (!sid || !/^\d{4}-\d{2}-\d{2}$/.test(endDateStr)) return false;
+      const logsByDate = new Set(
+        (APP.dailyLogs || [])
+          .filter(l => String(l.StudentID) === String(sid) && (Number(l.Points) || 0) > 0)
+          .map(l => formatCleanDate(l.Date))
+      );
+      for (let i = 0; i < 7; i++) {
+        const d = addDaysStr(endDateStr, -i);
+        if (!logsByDate.has(d)) return false;
+      }
+      // Prevent overlapping streak rewards within 7 days for the same student
+      const hasRecent = (APP.bonusLogs || []).some(l => {
+        if (String(l.StudentID) !== String(sid) || l.Source !== 'StreakAuto') return false;
+        const m = String(l.ID || '').match(/_(\d{4}-\d{2}-\d{2})$/);
+        if (!m) return false;
+        const prevEnd = m[1];
+        const diffDays = Math.abs((new Date(endDateStr + 'T00:00:00') - new Date(prevEnd + 'T00:00:00')) / 86400000);
+        return diffDays < 7;
+      });
+      if (hasRecent) return false;
+      const startStr = addDaysStr(endDateStr, -6);
+      return awardAutoBonusOnce(
+        sid,
+        3,
+        `7-Day Daily Routine Streak (${startStr} to ${endDateStr})`,
+        'StreakAuto',
+        `BN_STREAK_${sid}_${endDateStr}`
+      );
+    }
+
+    function checkQuizFullScoreBonuses(syncData) {
+      const subs = (syncData && syncData.dailyQuiz && Array.isArray(syncData.dailyQuiz.submissions))
+        ? syncData.dailyQuiz.submissions
+        : [];
+      let added = 0;
+      subs.forEach(s => {
+        const sid = String(s.studentId || s.StudentID || '').trim().toUpperCase();
+        const ds = formatCleanDate(s.dateStr || s.Date || s.submittedAt || todayStr());
+        const score = Number(s.score ?? s.Score ?? 0);
+        const maxMarks = Number(s.maxMarks ?? s.totalMarks ?? s.MaxMarks ?? 0);
+        if (!sid || !/^\d{4}-\d{2}-\d{2}$/.test(ds)) return;
+        if (maxMarks > 0 && score >= maxMarks) {
+          const ok = awardAutoBonusOnce(
+            sid,
+            2,
+            `Daily Quiz Full Score (${score}/${maxMarks}) on ${ds}`,
+            'QuizFullAuto',
+            `BN_DQFULL_${sid}_${ds}`
+          );
+          if (ok) added++;
+        }
+      });
+      if (added > 0 && typeof renderStudentBonusBar === 'function') renderStudentBonusBar();
+    }
+
+    function checkWeeklyQuizWinnerBonuses(byWeek, curWeekStart) {
+      if (!byWeek || !curWeekStart) return;
+      let added = 0;
+      Object.keys(byWeek).forEach(wk => {
+        // Award only for completed past weeks
+        if (wk >= curWeekStart) return;
+        const wkObj = byWeek[wk];
+        if (!wkObj) return;
+        ['Senior', 'Junior', 'Sub Junior'].forEach(cat => {
+          const win = wkObj[cat];
+          if (!win || !win.studentId || !(Number(win.score) > 0)) return;
+          const sid = String(win.studentId).trim().toUpperCase();
+          const catSlug = cat.replace(/\s+/g, '');
+          const ok = awardAutoBonusOnce(
+            sid,
+            5,
+            `Weekly Quiz Winner (${cat} — ${wkObj.label || wk})`,
+            'QuizWeeklyAuto',
+            `BN_WKWIN_${wk}_${catSlug}_${sid}`
+          );
+          if (ok) added++;
+        });
+      });
+      if (added > 0 && typeof renderStudentBonusBar === 'function') renderStudentBonusBar();
     }
 
   </script>
