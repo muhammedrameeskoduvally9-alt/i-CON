@@ -3684,6 +3684,33 @@
       return STUDENT_CLASS_MAP[studentId] || 'General';
     }
 
+    function normalizeQuestSync(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const dqObj = raw.dailyQuiz || raw.activeDailyQuiz || {};
+      const dqSettings = dqObj.settings || {};
+      const dailyQuizActive = Boolean(dqObj.isActive ?? dqSettings.isActive);
+      const dailyQuizSubs = Array.isArray(dqObj.submissions) ? dqObj.submissions : [];
+
+      const smart = raw.smartExams || {};
+      const activeExams = Array.isArray(smart.tests)
+        ? smart.tests
+        : (Array.isArray(raw.activeExams) ? raw.activeExams : (Array.isArray(raw.aiExams) ? raw.aiExams : []));
+
+      const rawResults = Array.isArray(smart.results)
+        ? smart.results
+        : (Array.isArray(raw.examResults) ? raw.examResults : []);
+      const examResults = rawResults.filter(r => r && r.status !== 'UNLOCKED' && r.status !== 'IN_PROGRESS');
+
+      const studentSummary = raw.studentPointsSummary || raw.studentSummary || {};
+      return {
+        dailyQuizActive,
+        dailyQuizSubs,
+        activeExams,
+        examResults,
+        studentSummary
+      };
+    }
+
     async function fetchQuestLiveSync(notify = false) {
       renderStudentQuestSyncUI();
       renderUstadQuestImportOptions();
@@ -3697,7 +3724,10 @@
           if (APP.user && APP.user.role === 'ustad') {
             renderUstadStudents();
             renderUstadQuestImportOptions();
-            if (notify) alert('✅ i-Quest Live Marks & Status synced!');
+            if (notify) {
+              const norm = normalizeQuestSync(data);
+              alert(`✅ i-Quest Live Synced! (${norm.examResults.length} graded exam entries found)`);
+            }
           }
         }
       } catch (e) {
@@ -3709,8 +3739,8 @@
     function renderUstadQuestImportOptions() {
       const sel = document.getElementById('iquest-import-select');
       if (!sel) return;
-      const sync = APP.questSync;
-      const results = (sync && Array.isArray(sync.examResults)) ? sync.examResults : [];
+      const norm = normalizeQuestSync(APP.questSync);
+      const results = norm ? norm.examResults : [];
       if (results.length === 0) {
         sel.innerHTML = `<option value="">No graded i-Quest exams found yet</option>`;
         return;
@@ -3732,8 +3762,9 @@
       const testId = document.getElementById('iquest-import-select')?.value;
       if (!testId) return alert('Select an i-Quest exam first!');
       const term = (document.getElementById('iquest-import-term')?.value || '').trim() || 'i-Quest Exam';
-      const results = (APP.questSync && Array.isArray(APP.questSync.examResults))
-        ? APP.questSync.examResults.filter(r => (r.testId || `${r.category}_${r.topic}`) === testId)
+      const norm = normalizeQuestSync(APP.questSync);
+      const results = norm
+        ? norm.examResults.filter(r => (r.testId || `${r.category}_${r.topic}`) === testId)
         : [];
       if (results.length === 0) return alert('No student results found for this exam.');
 
@@ -3781,7 +3812,7 @@
     function renderStudentQuestSyncUI() {
       if (!APP.user || APP.user.role !== 'student') return;
       const st = APP.user.data;
-      const sync = APP.questSync;
+      const sync = normalizeQuestSync(APP.questSync);
       const badgesEl = document.getElementById('st-quest-live-badges');
       const marksEl = document.getElementById('st-quest-marks-section');
       if (!sync) {
@@ -3790,15 +3821,15 @@
       }
 
       const stClass = getStudentClassLevel(st.id);
-      const dq = sync.activeDailyQuiz || {};
-      const dqSubs = Array.isArray(dq.submissions) ? dq.submissions : [];
-      const myDqSub = dqSubs.find(x => x.studentId === st.id);
-      const activeExams = (Array.isArray(sync.activeExams) ? sync.activeExams : []).filter(ex => {
+      const dq = { isActive: sync.dailyQuizActive, submissions: sync.dailyQuizSubs };
+      const dqSubs = sync.dailyQuizSubs;
+      const myDqSub = dqSubs.find(x => String(x.studentId || '').toUpperCase() === st.id && x.mode !== 'UNLOCKED' && x.mode !== 'IN_PROGRESS');
+      const activeExams = sync.activeExams.filter(ex => {
         if (!ex.isActive) return false;
         return !ex.classLevel || ex.classLevel === 'All' || ex.classLevel === stClass;
       });
-      const allResults = Array.isArray(sync.examResults) ? sync.examResults : [];
-      const myResults = allResults.filter(r => r.studentId === st.id);
+      const allResults = sync.examResults;
+      const myResults = allResults.filter(r => String(r.studentId || '').toUpperCase() === st.id);
 
       if (badgesEl) {
         const badges = [];
@@ -4179,11 +4210,11 @@
       const q = (document.getElementById('st-search').value || '').toLowerCase();
       const list = APP.config.students.filter(s => s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q));
       const fineIdx = buildLogIndex();
-      const qSync = APP.questSync;
-      const dqSubs = (qSync && qSync.activeDailyQuiz && Array.isArray(qSync.activeDailyQuiz.submissions)) ? qSync.activeDailyQuiz.submissions : [];
-      const dqActive = !!(qSync && qSync.activeDailyQuiz && qSync.activeDailyQuiz.isActive);
-      const qExams = (qSync && Array.isArray(qSync.activeExams)) ? qSync.activeExams.filter(e => e.isActive) : [];
-      const qResults = (qSync && Array.isArray(qSync.examResults)) ? qSync.examResults : [];
+      const qSync = normalizeQuestSync(APP.questSync);
+      const dqSubs = qSync ? qSync.dailyQuizSubs.filter(x => x.mode !== 'UNLOCKED' && x.mode !== 'IN_PROGRESS') : [];
+      const dqActive = qSync ? qSync.dailyQuizActive : false;
+      const qExams = qSync ? qSync.activeExams.filter(e => e.isActive) : [];
+      const qResults = qSync ? qSync.examResults : [];
       document.getElementById('ust-students-list').innerHTML = list.map(s => {
         const sc = getStudentScores(s.id);
         const sf = getStudentFines(s.id, fineIdx);
