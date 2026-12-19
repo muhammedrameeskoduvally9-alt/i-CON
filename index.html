@@ -1544,6 +1544,7 @@
     })();
 
     function persistLocal() {
+      try {
       localStorage.setItem('icon_config', JSON.stringify(APP.config));
       localStorage.setItem('icon_daily', JSON.stringify(APP.dailyLogs));
       localStorage.setItem('icon_comp', JSON.stringify(APP.competitions));
@@ -1563,6 +1564,7 @@
       localStorage.setItem('icon_dem_carry', JSON.stringify(APP.demeritCarry));
       localStorage.setItem('icon_bonus_logs', JSON.stringify(APP.bonusLogs));
       localStorage.setItem('icon_reward_claims', JSON.stringify(APP.rewardClaims));
+      } catch (e) { console.warn('localStorage save skipped:', e); }
     }
 
     async function apiCall(payload) {
@@ -2604,7 +2606,7 @@
     async function submitBookLog(e) {
       e.preventDefault();
       const st = APP.user.data;
-      const todayBooks = (APP.bookLogs || []).filter(b =>
+      const todayBooks = (APP.books || []).filter(b =>
         String(b.StudentID) === String(st.id) &&
         formatCleanDate(b.Date) === todayStr()
       );
@@ -6107,7 +6109,7 @@
 
       const AI_MENTOR_LOW_MARK_PCT = 40;
       const monthComps = (APP.competitions || []).filter(c => c.StudentID === sid && formatCleanDate(c.Date).startsWith(ym));
-      const monthBooks = (APP.bookLogs || []).filter(b => String(b.StudentID) === String(sid) && formatCleanDate(b.Date).startsWith(ym));
+      const monthBooks = (APP.books || []).filter(b => String(b.StudentID) === String(sid) && formatCleanDate(b.Date).startsWith(ym));
       const sc = typeof getStudentScores === 'function' ? getStudentScores(sid) : { daily: 0, comp: 0 };
 
       const qNorm = typeof normalizeQuestSync === 'function' ? normalizeQuestSync(APP.questSync) : null;
