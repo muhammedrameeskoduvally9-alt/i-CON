@@ -113,6 +113,9 @@
 
     <!-- TAB 1: HOME / DAILY -->
     <section id="st-tab-home" class="space-y-4">
+      <!-- Special Day / Event Spotlight Card (Hidden unless activated by Ustad) -->
+      <div id="st-special-day-banner" class="hidden"></div>
+
       <!-- Live Now & Next Schedule Card (12-Hour Clock) -->
       <div id="live-schedule-card" class="bg-gradient-to-br from-[#0f3d3e] to-[#1a5f61] text-white rounded-2xl p-4 shadow-md">
         <div class="flex items-center justify-between">
@@ -1190,6 +1193,42 @@
         </div>
       </div>
 
+      <!-- Special Day / Event Spotlight Banner Controller -->
+      <div class="bg-white rounded-2xl p-4 border-2 border-amber-200 shadow-sm space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-amber-900 text-sm">✨ Special Day / Event Spotlight Banner</h3>
+            <p class="text-[11px] text-slate-500">ബലിപെരുന്നാൾ, മീലാദുന്നബി, സ്പെഷ്യൽ പ്രോഗ്രാം/ക്വിസ് എന്നിവ Student Home-ൽ മുകളിൽ കാണിക്കാൻ</p>
+          </div>
+          <label class="inline-flex items-center gap-1.5 font-extrabold text-slate-800 cursor-pointer bg-amber-50 px-3 py-1.5 rounded-full border border-amber-200">
+            <input type="checkbox" id="sp-active" class="w-4 h-4 accent-emerald-700" />
+            <span>Show Banner</span>
+          </label>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <select id="sp-theme" class="border border-slate-200 rounded-xl px-3 py-2 font-bold bg-slate-50 outline-none">
+            <option value="eid">🌙 Eid / Milad (Emerald &amp; Gold)</option>
+            <option value="program">🎉 Special Program (Royal Indigo)</option>
+            <option value="quiz">⚡ Special Quiz (Amber Glow)</option>
+            <option value="alert">📣 Special Day (Warm Rose)</option>
+          </select>
+          <input type="text" id="sp-badge" placeholder="Badge (e.g. Eid Mubarak)" class="border border-slate-200 rounded-xl px-3 py-2 font-semibold outline-none" />
+          <input type="date" id="sp-date" title="Optional: Show only on this date" class="border border-slate-200 rounded-xl px-3 py-2 font-semibold outline-none" />
+        </div>
+        <div class="space-y-2">
+          <input type="text" id="sp-title" placeholder="Title (ഉദാ: മീലാദുന്നബി ആശംസകൾ! / Special Quiz Today)" class="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none" />
+          <textarea id="sp-message" rows="2" placeholder="Message (വിശദാംശങ്ങൾ ഇവിടെ നൽകുക...)" class="w-full border border-slate-200 rounded-xl px-3 py-2 outline-none"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input type="text" id="sp-btn-text" placeholder="Optional Button Text (e.g. Start Quiz)" class="border border-slate-200 rounded-xl px-3 py-2 font-semibold outline-none" />
+          <input type="url" id="sp-btn-url" placeholder="Optional Button Link (https://...)" class="border border-slate-200 rounded-xl px-3 py-2 outline-none" />
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="saveSpecialBanner()" class="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2 px-4 rounded-xl shadow">✨ Save &amp; Publish Banner</button>
+          <button type="button" onclick="clearSpecialBanner()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 px-4 rounded-xl">Hide / Clear</button>
+        </div>
+      </div>
+
       <!-- Custom Dars Logo Upload -->
       <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-2">
         <h3 class="font-extrabold text-slate-800 text-sm">🖼️ Custom Dars App Logo (Recommended: 512 x 512 px Square PNG/JPG)</h3>
@@ -1574,6 +1613,7 @@
           APP.finance = json.data.finance || APP.finance || [];
           if (json.data.premiumMembers) APP.premiumMembers = json.data.premiumMembers;
           if (json.data.examResults) APP.examResults = json.data.examResults;
+          setTimeout(() => { if (typeof renderSpecialDayBanner === 'function') renderSpecialDayBanner(); }, 50);
           if (json.data.libraryBooks) APP.libraryBooks = json.data.libraryBooks;
           if (json.data.otherFines) APP.otherFines = json.data.otherFines;
           if (json.data.demeritLogs) APP.demeritLogs = json.data.demeritLogs;
@@ -1775,6 +1815,7 @@
       renderDailyFormFields();
       loadDailyForDate();
 
+      renderSpecialDayBanner();
       renderStudentExamResults();
       renderStudentFines();
       renderStudentDemeritBar();
@@ -2797,6 +2838,7 @@
 
       document.getElementById('cfg-api-url').value = APP.apiUrl;
       renderInstSettings();
+      loadSpecialBannerForm();
       document.getElementById('cfg-quiz-url').value = APP.quizUrl || '';
       onExamBatchChange();
       renderPublishedExamsList();
@@ -5883,6 +5925,125 @@
       if (APP.user) renderCurrentRole();
       if (APP.apiUrl) syncFromCloud(false);
     })();
+
+    // ================= SPECIAL DAY / EVENT SPOTLIGHT BANNER =================
+    function getSpecialBannerConfig() {
+      return (APP.config && APP.config.specialBanner) ? APP.config.specialBanner : null;
+    }
+
+    function renderSpecialDayBanner() {
+      const el = document.getElementById('st-special-day-banner');
+      if (!el) return;
+      const cfg = getSpecialBannerConfig();
+      if (!cfg || !cfg.active || (!cfg.title && !cfg.message)) {
+        el.classList.add('hidden');
+        el.innerHTML = '';
+        return;
+      }
+      if (cfg.date && String(cfg.date).trim() !== '' && cfg.date !== todayStr()) {
+        el.classList.add('hidden');
+        el.innerHTML = '';
+        return;
+      }
+
+      const themes = {
+        eid: {
+          wrap: 'bg-gradient-to-br from-emerald-900 via-teal-800 to-emerald-950 text-white border border-amber-300/60',
+          badge: 'bg-amber-400 text-emerald-950',
+          sub: 'text-emerald-100',
+          btn: 'bg-amber-400 hover:bg-amber-300 text-emerald-950',
+          icon: '🌙'
+        },
+        program: {
+          wrap: 'bg-gradient-to-br from-indigo-900 via-purple-800 to-indigo-950 text-white border border-indigo-300/40',
+          badge: 'bg-white text-indigo-900',
+          sub: 'text-indigo-100',
+          btn: 'bg-white hover:bg-indigo-50 text-indigo-900',
+          icon: '🎉'
+        },
+        quiz: {
+          wrap: 'bg-gradient-to-br from-amber-500 via-orange-500 to-amber-600 text-slate-950 border border-amber-200',
+          badge: 'bg-slate-950 text-amber-300',
+          sub: 'text-slate-900',
+          btn: 'bg-slate-950 hover:bg-slate-800 text-white',
+          icon: '⚡'
+        },
+        alert: {
+          wrap: 'bg-gradient-to-br from-rose-700 via-rose-600 to-pink-700 text-white border border-rose-200/40',
+          badge: 'bg-white text-rose-800',
+          sub: 'text-rose-50',
+          btn: 'bg-white hover:bg-rose-50 text-rose-800',
+          icon: '📣'
+        }
+      };
+      const t = themes[cfg.theme] || themes.eid;
+      const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      const btnHtml = (cfg.btnText && cfg.btnUrl)
+        ? `<a href="${esc(cfg.btnUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 mt-2.5 px-4 py-2 rounded-xl text-xs font-extrabold shadow transition ${t.btn}">${esc(cfg.btnText)} →</a>`
+        : '';
+
+      el.innerHTML = `
+        <div class="${t.wrap} rounded-2xl p-4 sm:p-5 shadow-lg relative overflow-hidden">
+          <div class="flex items-start justify-between gap-3 relative z-10">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                <span class="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full ${t.badge}">${t.icon} ${esc(cfg.badge || 'Special Today')}</span>
+                ${cfg.date ? `<span class="text-[10px] font-bold opacity-80">${esc(cfg.date)}</span>` : ''}
+              </div>
+              <h3 class="font-extrabold text-base sm:text-lg leading-snug">${esc(cfg.title || '')}</h3>
+              ${cfg.message ? `<p class="text-xs sm:text-sm font-medium mt-1 opacity-95 leading-relaxed ${t.sub}">${esc(cfg.message)}</p>` : ''}
+              ${btnHtml}
+            </div>
+            <div class="text-3xl sm:text-4xl select-none shrink-0 opacity-90">${t.icon}</div>
+          </div>
+        </div>
+      `;
+      el.classList.remove('hidden');
+    }
+
+    function loadSpecialBannerForm() {
+      const cfg = getSpecialBannerConfig() || {};
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+      const actEl = document.getElementById('sp-active');
+      if (actEl) actEl.checked = !!cfg.active;
+      setVal('sp-theme', cfg.theme || 'eid');
+      setVal('sp-badge', cfg.badge || '');
+      setVal('sp-date', cfg.date || '');
+      setVal('sp-title', cfg.title || '');
+      setVal('sp-message', cfg.message || '');
+      setVal('sp-btn-text', cfg.btnText || '');
+      setVal('sp-btn-url', cfg.btnUrl || '');
+    }
+
+    function saveSpecialBanner() {
+      const bannerObj = {
+        active: !!document.getElementById('sp-active')?.checked,
+        theme: document.getElementById('sp-theme')?.value || 'eid',
+        badge: (document.getElementById('sp-badge')?.value || '').trim(),
+        date: (document.getElementById('sp-date')?.value || '').trim(),
+        title: (document.getElementById('sp-title')?.value || '').trim(),
+        message: (document.getElementById('sp-message')?.value || '').trim(),
+        btnText: (document.getElementById('sp-btn-text')?.value || '').trim(),
+        btnUrl: (document.getElementById('sp-btn-url')?.value || '').trim()
+      };
+      APP.config = APP.config || {};
+      APP.config.specialBanner = bannerObj;
+      persistLocal();
+      apiCall({ action: 'saveConfig', config: APP.config });
+      renderSpecialDayBanner();
+      alert(bannerObj.active ? '✅ Special Day Banner Published to Student Home!' : 'Banner saved (currently hidden).');
+    }
+
+    function clearSpecialBanner() {
+      APP.config = APP.config || {};
+      APP.config.specialBanner = { active: false, theme: 'eid', badge: '', date: '', title: '', message: '', btnText: '', btnUrl: '' };
+      loadSpecialBannerForm();
+      persistLocal();
+      apiCall({ action: 'saveConfig', config: APP.config });
+      renderSpecialDayBanner();
+      alert('Special Day Banner hidden from Student Home.');
+    }
+
   </script>
 </body>
 </html>
