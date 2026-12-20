@@ -2295,16 +2295,18 @@
 
       const qualified = stats.filter(s => s.isAllRoundQualified);
       const bestPool = qualified.length ? qualified : stats;
-      const bestStudent = [...bestPool].sort((a, b) => (b.allRoundScore - a.allRoundScore) || (b.grandTotal - a.grandTotal))[0];
+      const bestSorted = [...bestPool].sort((a, b) => (b.allRoundScore - a.allRoundScore) || (b.grandTotal - a.grandTotal));
+      const bestStudent = bestSorted[0];
 
-      const topBy = (key) => [...stats].sort((a, b) => b[key] - a[key])[0];
+      const rankedBy = (key) => [...stats].sort((a, b) => b[key] - a[key]);
+      const topBy = (key) => rankedBy(key)[0];
       return [
-        { icon: "🕌", title: "Spiritual Star", desc: "Quran + Swalath", winner: topBy('spiritual'), valKey: 'spiritual' },
-        { icon: "📖", title: "Scholar of the Month", desc: "Muthala'a + Word Study", winner: topBy('scholar'), valKey: 'scholar' },
-        { icon: "📚", title: "Star Reader", desc: "Extra Reading Pages", winner: topBy('reader'), valKey: 'reader' },
-        { icon: "⏰", title: "Consistency Champion", desc: "9 Daily Adhkar & Habits", winner: topBy('consistency'), valKey: 'consistency' },
-        { icon: "🌟", title: "Best Conduct", desc: "Behaviour & Ustad Eval", winner: topBy('conduct'), valKey: 'conduct' },
-        { icon: "👑", title: "Best Student of the Month", desc: "Daily 25% • Acad 20% • Quiz 15% • Club 15% • Comp 15% • Bonus 10%", winner: bestStudent, valKey: 'allRoundScore', suffix: '%' }
+        { icon: "🕌", title: "Spiritual Star", desc: "Quran + Swalath", winner: topBy('spiritual'), topList: rankedBy('spiritual').slice(0, 5), valKey: 'spiritual' },
+        { icon: "📖", title: "Scholar of the Month", desc: "Muthala'a + Word Study", winner: topBy('scholar'), topList: rankedBy('scholar').slice(0, 5), valKey: 'scholar' },
+        { icon: "📚", title: "Star Reader", desc: "Extra Reading Pages", winner: topBy('reader'), topList: rankedBy('reader').slice(0, 5), valKey: 'reader' },
+        { icon: "⏰", title: "Consistency Champion", desc: "9 Daily Adhkar & Habits", winner: topBy('consistency'), topList: rankedBy('consistency').slice(0, 5), valKey: 'consistency' },
+        { icon: "🌟", title: "Best Conduct", desc: "Behaviour & Ustad Eval", winner: topBy('conduct'), topList: rankedBy('conduct').slice(0, 5), valKey: 'conduct' },
+        { icon: "👑", title: "Best Student of the Month", desc: "Daily 25% • Acad 20% • Quiz 15% • Club 15% • Comp 15% • Bonus 10%", winner: bestStudent, topList: bestSorted.slice(0, 5), valKey: 'allRoundScore', suffix: '%' }
       ];
     }
 
@@ -2350,16 +2352,39 @@
       const allRanked = APP.config.students.map(s => ({ ...s, scores: getStudentScores(s.id) }));
       populateAwardMonths();
       const awards = calculate6MonthlyAwards(APP.awardMonth || curMonthStr());
-      document.getElementById('monthly-awards-grid').innerHTML = awards.map(a => `
-        <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 flex items-center justify-between">
-          <div>
-            <div class="font-extrabold text-slate-800">${a.icon} ${a.title}</div>
-            <div class="text-[10px] text-slate-500">${a.desc}</div>
-            <div class="text-xs font-bold text-brand mt-0.5">${a.winner && a.winner[a.valKey] > 0 ? a.winner.student.name : 'In Progress...'}</div>
+      document.getElementById('monthly-awards-grid').innerHTML = awards.map((a, idx) => {
+        const runners = (a.topList || []).slice(1).filter(r => r && r[a.valKey] > 0);
+        const rankBadges = ['2nd', '3rd', '4th', '5th'];
+        return `
+        <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 space-y-2 cursor-pointer hover:border-teal-300 transition" onclick="toggleExpandCard('award-runners-${idx}', 'award-arrow-${idx}')">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-extrabold text-slate-800">${a.icon} ${a.title}</div>
+              <div class="text-[10px] text-slate-500">${a.desc}</div>
+              <div class="text-xs font-bold text-brand mt-0.5 truncate">${a.winner && a.winner[a.valKey] > 0 ? a.winner.student.name : 'In Progress...'}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <span class="inline-block text-xs font-black text-amber-700 bg-amber-100/70 px-2 py-1 rounded-lg">${a.winner ? a.winner[a.valKey] : 0}${a.suffix || ''}</span>
+              <div class="text-[9px] font-bold text-slate-400 mt-1 flex items-center justify-end gap-0.5">
+                <span>Top 5</span>
+                <span id="award-arrow-${idx}" class="text-[9px]">▼</span>
+              </div>
+            </div>
           </div>
-          <span class="text-xs font-black text-amber-700 bg-amber-100/70 px-2 py-1 rounded-lg">${a.winner ? a.winner[a.valKey] : 0}${a.suffix || ''}</span>
-        </div>
-      `).join('');
+          <div id="award-runners-${idx}" class="hidden pt-1.5 border-t border-slate-200/80 space-y-1" onclick="event.stopPropagation()">
+            ${runners.length ? runners.map((r, rIdx) => `
+              <div class="flex items-center justify-between gap-2 bg-white rounded-lg px-2 py-1 border border-slate-100 text-[11px]">
+                <div class="min-w-0 flex items-center gap-1.5">
+                  <span class="text-[9px] font-black px-1.5 py-0.5 rounded ${rIdx === 0 ? 'bg-slate-200 text-slate-800' : 'bg-slate-100 text-slate-500'}">${rankBadges[rIdx] || (rIdx + 2)}</span>
+                  <span class="font-semibold text-slate-700 truncate">${libEsc(r.student.name)}</span>
+                  <span class="text-[9px] text-slate-400 shrink-0">${libEsc(r.student.batch || '')}</span>
+                </div>
+                <span class="font-bold text-teal-800 shrink-0">${r[a.valKey]}${a.suffix || ''}</span>
+              </div>
+            `).join('') : '<div class="text-[10px] text-slate-400 text-center py-1">No other entries yet</div>'}
+          </div>
+        </div>`;
+      }).join('');
 
       if (APP.user && APP.user.role === 'student') {
         const me = allRanked.find(s => s.id === APP.user.data.id);
@@ -4014,9 +4039,19 @@
           const weekBuckets = {};
           weekBuckets[curWeekStart] = { Senior: new Map(), Junior: new Map(), 'Sub Junior': new Map() };
 
+          const getQuizSessionPostedDate = (h) => {
+            const qsid = String(h.quizSessionId || '');
+            const m = qsid.match(/^SES-(\d{13})$/);
+            if (m) {
+              const dt = new Date(Number(m[1]));
+              return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            }
+            return formatCleanDate(h.quizDate || h.dateStr || h.Date);
+          };
+
           data.history.forEach(h => {
             if (h.mode === 'UNLOCKED' || h.mode === 'IN_PROGRESS') return;
-            const ds = formatCleanDate(h.dateStr || h.Date);
+            const ds = getQuizSessionPostedDate(h);
             if (!/^\d{4}-\d{2}-\d{2}$/.test(ds)) return;
             const [hy, hm, hd] = ds.split('-').map(Number);
             const wk = getSatWeekStart(new Date(hy, hm - 1, hd));
@@ -4074,10 +4109,54 @@
           localStorage.setItem('icon_quiz_monthly', JSON.stringify(monthlyMap));
 
           const dateSet = new Set();
+          const sessionAttemptsByDate = {};
           data.history.forEach(h => {
-            const ds = formatCleanDate(h.dateStr || h.Date);
-            if (/^\d{4}-\d{2}-\d{2}$/.test(ds)) dateSet.add(ds);
+            if (h.mode === 'UNLOCKED' || h.mode === 'IN_PROGRESS') return;
+            const ds = getQuizSessionPostedDate(h);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(ds)) {
+              dateSet.add(ds);
+              if (!sessionAttemptsByDate[ds]) sessionAttemptsByDate[ds] = new Set();
+              const sid = String(h.studentId || '').trim().toUpperCase();
+              if (sid) sessionAttemptsByDate[ds].add(sid);
+            }
           });
+          // Auto +1 Demerit for students who missed an expired (24h+) Daily Quiz session
+          const curToday = todayStr();
+          const activeQfs = getQuizFineSettings();
+          if (activeQfs.startDate) {
+            const newDemRows = [];
+            APP.demeritLogs = APP.demeritLogs || [];
+            Object.keys(sessionAttemptsByDate).forEach(qDate => {
+              // Only penalize sessions posted on/after quiz fine start date and strictly before today (>24h closed)
+              if (qDate < activeQfs.startDate || qDate >= curToday) return;
+              const attended = sessionAttemptsByDate[qDate];
+              if (attended.size === 0) return;
+              APP.config.students.forEach(st => {
+                const sid = String(st.id).toUpperCase();
+                if (attended.has(sid)) return;
+                const dmid = `DM_DQMISS_${qDate}_${sid}`;
+                if (APP.demeritLogs.some(l => String(l.ID) === dmid)) return;
+                const dRow = {
+                  ID: dmid,
+                  StudentID: st.id,
+                  Date: curToday,
+                  Points: 1,
+                  Reason: `Missed Daily Quiz (24h expired) — ${qDate}`,
+                  Source: 'QuizMissAuto',
+                  AddedBy: 'System',
+                  Timestamp: new Date().toISOString()
+                };
+                APP.demeritLogs.push(dRow);
+                newDemRows.push(dRow);
+              });
+            });
+            if (newDemRows.length > 0) {
+              persistLocal();
+              apiCall({ action: 'addDemeritBatch', rows: newDemRows });
+              if (typeof renderStudentDemeritBar === 'function') renderStudentDemeritBar();
+              if (typeof renderStudentBonusBar === 'function') renderStudentBonusBar();
+            }
+          }
           ['questions', 'quizzes', 'dailyQuizzes', 'quizDates'].forEach(k => {
             if (Array.isArray(data[k])) {
               data[k].forEach(q => {
