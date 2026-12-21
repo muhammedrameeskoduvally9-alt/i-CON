@@ -115,6 +115,8 @@
     <section id="st-tab-home" class="space-y-4">
       <!-- Special Day / Event Spotlight Card (Hidden unless activated by Ustad) -->
       <div id="st-special-day-banner" class="hidden"></div>
+      <!-- Club Leader Weekly Reminder Banner -->
+      <div id="st-club-reminder-banner" class="hidden"></div>
 
       <!-- Live Now & Next Schedule Card (12-Hour Clock) -->
       <div id="live-schedule-card" class="bg-gradient-to-br from-[#0f3d3e] to-[#1a5f61] text-white rounded-2xl p-4 shadow-md">
@@ -570,12 +572,6 @@
       </div>
     </div>
 
-    <!-- ACTIVE RESTRICTIONS / DARK LIST BOARD -->
-    <div id="ust-dark-board" class="bg-white rounded-2xl p-4 border-2 border-rose-200 shadow-sm space-y-2"></div>
-
-    <!-- REWARD UNLOCKED ALERT BOARD -->
-    <div id="ust-reward-board" class="hidden"></div>
-
     <!-- USTAD TAB 1: DAILY CLASS, BATCH SUBJECT NOTE CHECK & BEHAVIOUR -->
     <section id="ust-tab-eval" class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3">
@@ -1015,6 +1011,8 @@
 
     <!-- USTAD TAB: DEMERIT / DARK LIST -->
     <section id="ust-tab-demerit" class="hidden space-y-4">
+      <!-- ACTIVE RESTRICTIONS / DARK LIST BOARD -->
+      <div id="ust-dark-board" class="bg-white rounded-2xl p-4 border-2 border-rose-200 shadow-sm space-y-2"></div>
       <div id="dem-desk-ustad" class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3"></div>
       <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-2">
         <h4 class="font-extrabold text-slate-800 text-sm">📜 This Month's Demerit Log</h4>
@@ -1024,6 +1022,8 @@
 
     <!-- USTAD TAB: BONUS POINTS & MILESTONE REWARDS -->
     <section id="ust-tab-bonus" class="hidden space-y-4">
+      <!-- REWARD UNLOCKED ALERT BOARD -->
+      <div id="ust-reward-board" class="hidden"></div>
       <div id="bon-desk-ustad" class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3"></div>
       <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-2">
         <h4 class="font-extrabold text-slate-800 text-sm">📖 Book Reviews &amp; AI Valuation (Gemini AI + Ustad Review)</h4>
@@ -1826,6 +1826,7 @@
       loadDailyForDate();
 
       renderSpecialDayBanner();
+      if (typeof renderClubLeaderReminder === 'function') renderClubLeaderReminder();
       renderStudentAIMentorCard();
       renderStudentExamResults();
       renderStudentFines();
@@ -5242,12 +5243,13 @@
       return `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h4 class="font-extrabold text-indigo-950 text-sm">📚 Library — Book Register & Issue Desk</h4>
-          <div class="flex flex-wrap items-center gap-2"><button type="button" onclick="openBulkBooks('${p}')" class="px-2.5 py-1 bg-teal-50 text-brand border border-teal-200 rounded-lg text-[11px] font-bold">📋 Bulk Paste Books</button><div id="${p}-lib-counts" class="flex gap-1.5 text-[11px] font-bold"></div></div>
+          <div class="flex flex-wrap items-center gap-2"><button type="button" onclick="openBulkBooks('${p}')" class="px-2.5 py-1 bg-teal-50 text-brand border border-teal-200 rounded-lg text-[11px] font-bold">📋 Bulk Paste Books</button><button type="button" onclick="bulkUpdateBookPrices('${p}')" class="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-bold">₹ Bulk Update Prices</button><div id="${p}-lib-counts" class="flex gap-1.5 text-[11px] font-bold"></div></div>
         </div>
-        <form onsubmit="addLibraryBook(event, '${p}')" class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+        <form onsubmit="addLibraryBook(event, '${p}')" class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
           <input type="text" id="${p}-lib-title" required placeholder="Book Title" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
           <input type="text" id="${p}-lib-author" placeholder="Author" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
-          <input type="text" id="${p}-lib-cat" placeholder="Category / Shelf (optional)" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
+          <input type="text" id="${p}-lib-cat" placeholder="Category / Shelf (opt)" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
+          <input type="number" id="${p}-lib-price" min="0" step="any" placeholder="Price ₹ (opt)" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
           <button type="submit" class="bg-indigo-600 text-white font-bold py-2 rounded-lg hover:bg-indigo-700">+ Add Book</button>
         </form>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
@@ -5284,6 +5286,7 @@
         Title: title,
         Author: document.getElementById(p + '-lib-author').value.trim(),
         Category: document.getElementById(p + '-lib-cat').value.trim(),
+        Price: Number(document.getElementById(p + '-lib-price')?.value) || '',
         Status: 'Available',
         IssuedTo: '',
         IssuedDate: '',
@@ -5333,6 +5336,45 @@
       apiCall({ action: 'deleteLibBook', id });
       refreshLibraryDesks();
     }
+    function editLibraryBookPrice(id) {
+      const b = (APP.libraryBooks || []).find(x => x.ID === id);
+      if (!b) return;
+      const cur = Number(b.Price) > 0 ? String(b.Price) : '';
+      const val = prompt(`Enter Price (₹) for "${b.Title}":`, cur);
+      if (val === null) return;
+      const num = val.trim() === '' ? '' : Number(val);
+      if (num !== '' && (isNaN(num) || num < 0)) return alert('Enter a valid price amount.');
+      b.Price = num;
+      libSave(b);
+      refreshLibraryDesks();
+    }
+
+    function bulkUpdateBookPrices(p) {
+      const text = prompt('Paste one book per line as:\nBookID, Price  (or)  Book Title, Price\n\nExample:\nBK001, 150\nBK002, 220\nMy Book Title, 180');
+      if (!text) return;
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let updated = 0, skipped = 0;
+      lines.forEach(line => {
+        const parts = line.split(/[|,\t]/).map(s => s.trim());
+        if (parts.length < 2) { skipped++; return; }
+        const key = parts[0].toLowerCase();
+        const price = Number(parts[parts.length - 1].replace(/[^0-9.]/g, ''));
+        if (!key || isNaN(price) || price < 0) { skipped++; return; }
+        const b = (APP.libraryBooks || []).find(x =>
+          String(x.BookID || '').trim().toLowerCase() === key ||
+          String(x.Title || '').trim().toLowerCase() === key ||
+          String(x.ID || '').trim().toLowerCase() === key
+        );
+        if (!b) { skipped++; return; }
+        b.Price = price;
+        libSave(b);
+        updated++;
+      });
+      persistLocal();
+      refreshLibraryDesks();
+      alert(`✅ Updated prices for ${updated} book(s).${skipped ? `\n(${skipped} line(s) did not match or were skipped.)` : ''}`);
+    }
+
     function renderLibraryList(p) {
       const list = document.getElementById(p + '-lib-list');
       if (!list) return;
@@ -5356,13 +5398,14 @@
           <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border ${issued ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100'}">
             <div class="flex-1 min-w-0">
               <div class="font-bold text-slate-800">${libEsc(b.Title)} <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${issued ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${issued ? 'Issued' : 'Available'}</span></div>
-              <div class="text-[10px] text-slate-500">${b.BookID ? '<b>' + libEsc(b.BookID) + '</b> • ' : ''}${libEsc(b.Author || 'Unknown author')}${b.Language ? ' • ' + libEsc(b.Language) : ''}${b.Category ? ' • ' + libEsc(b.Category) : ''}</div>
+              <div class="text-[10px] text-slate-500">${b.BookID ? '<b>' + libEsc(b.BookID) + '</b> • ' : ''}${libEsc(b.Author || 'Unknown author')}${b.Language ? ' • ' + libEsc(b.Language) : ''}${b.Category ? ' • ' + libEsc(b.Category) : ''}${Number(b.Price) > 0 ? ' • <b class="text-emerald-700">₹' + Number(b.Price) + '</b>' : ''}</div>
               ${issued ? `<div class="text-[11px] text-amber-900 mt-0.5">📌 Taken by <b>${libEsc(libStudentName(b.IssuedTo))}</b> (${libEsc(b.IssuedTo)}) on ${formatCleanDate(b.IssuedDate)}</div>` : ''}
             </div>
             <div class="flex items-center gap-1 shrink-0">
               ${issued
                 ? `<button type="button" onclick="returnLibraryBook('${b.ID}')" class="px-2 py-1 bg-emerald-600 text-white rounded font-bold text-[10px]">Return</button>`
                 : `<button type="button" onclick="issueLibraryBook('${b.ID}', '${p}')" class="px-2 py-1 bg-indigo-600 text-white rounded font-bold text-[10px]">Issue</button>`}
+              <button type="button" onclick="editLibraryBookPrice('${b.ID}')" class="px-2 py-1 bg-amber-100 text-amber-800 rounded font-bold text-[10px]">₹ Price</button>
               <button type="button" onclick="deleteLibraryBook('${b.ID}')" class="px-2 py-1 bg-red-100 text-red-700 rounded font-bold text-[10px]">Del</button>
             </div>
           </div>`;
@@ -5487,7 +5530,7 @@
             <div class="flex items-start justify-between gap-2 bg-white/85 rounded-xl p-2.5 border border-red-200/70 text-[11px]">
               <div class="min-w-0">
                 <div class="font-bold text-slate-800">${libEsc(l.Reason || 'Demerit')}</div>
-                <div class="text-[10px] text-slate-500 mt-0.5">${formatCleanDate(l.Date)}${l.AddedBy ? ' • By: ' + libEsc(l.AddedBy) : (l.Source ? ' • ' + libEsc(l.Source) : '')}</div>
+                <div class="text-[10px] text-slate-500 mt-0.5">${formatCleanDate(l.Date)}${['QuizWeeklyAuto','QuizFullAuto','StreakAuto'].includes(l.Source) ? ' • By: System (Auto)' : (l.AddedBy ? ' • By: ' + libEsc(l.AddedBy) : (l.Source ? ' • ' + libEsc(l.Source) : ''))}</div>
               </div>
               <span class="font-black text-red-600 shrink-0">+${l.Points}</span>
             </div>
@@ -5593,6 +5636,72 @@
       persistLocal(); apiCall({ action: 'deleteDemeritLog', id }); syncRestrictionSnapshot();
       renderDemeritLog(); renderDarkBoard(); if (document.getElementById('ustad-dm-list')) renderDemeritStudents('ustad');
     }
+    function waiveDemerit(id) {
+      const l = (APP.demeritLogs || []).find(x => x.ID === id);
+      if (!l) return;
+      const curPts = Number(l.Points) || 0;
+      if (curPts <= 0) return alert('Already waived to 0 points.');
+      const defCut = curPts >= 5 ? 5 : curPts;
+      const cutStr = prompt(`Waive / Reduce demerit for ${libStudentName(l.StudentID)} (Current: ${curPts} pts)\n\nഎത്ര പോയിന്റ് കുറയ്ക്കണം? (1 to ${curPts})`, String(defCut));
+      if (cutStr === null) return;
+      const cut = Number(cutStr);
+      if (isNaN(cut) || cut <= 0 || cut > curPts) {
+        return alert(`1 മുതൽ ${curPts} വരെയുള്ള ശരിയായ നമ്പർ നൽകുക.`);
+      }
+      const note = (prompt('ഇളവ് നൽകാനുള്ള കാരണം (optional):', 'Valid reason approved by Ustad') || '').trim();
+      const newPts = Number((curPts - cut).toFixed(1));
+      l.Points = newPts;
+      const by = (APP.user && APP.user.data && APP.user.data.name) ? APP.user.data.name : 'Ustad';
+      l.Reason = `${l.Reason || 'Demerit'} [Waived -${cut} by ${by}${note ? ': ' + note : ''}]`;
+      persistLocal();
+      apiCall({ action: 'deleteDemeritLog', id: l.ID });
+      apiCall({ action: 'addDemeritBatch', rows: [l] });
+      if (typeof syncRestrictionSnapshot === 'function') syncRestrictionSnapshot();
+      renderDemeritLog();
+      renderDarkBoard();
+      if (document.getElementById('ustad-dm-list')) renderDemeritStudents('ustad');
+      if (typeof renderStudentDemeritBar === 'function') renderStudentDemeritBar();
+      if (typeof renderStudentBonusBar === 'function') renderStudentBonusBar();
+      alert(`✅ Waived -${cut} pts!\nNew demerit points: ${newPts}\n(Bonus 50% deduction automatically updated!)`);
+    }
+
+    function renderClubLeaderReminder() {
+      const el = document.getElementById('st-club-reminder-banner');
+      if (!el || !APP.user || APP.user.role !== 'student') return;
+      const st = APP.user.data;
+      const myClubs = (APP.config.clubs || []).filter(c => c.leaderId === st.id);
+      if (!myClubs.length) {
+        el.className = 'hidden';
+        el.innerHTML = '';
+        return;
+      }
+      const now = new Date();
+      const day = now.getDay(); // 0=Sun, 6=Sat
+      const diffToMon = (day === 0 ? 6 : day - 1);
+      const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffToMon);
+      const monStr = `${mon.getFullYear()}-${pad2(mon.getMonth() + 1)}-${pad2(mon.getDate())}`;
+      const missing = myClubs.filter(c => {
+        return !(APP.clubPoints || []).some(p =>
+          String(p.Club || '').toLowerCase() === String(c.name || '').toLowerCase() &&
+          formatCleanDate(p.Date) >= monStr
+        );
+      });
+      if (!missing.length) {
+        el.className = 'hidden';
+        el.innerHTML = '';
+        return;
+      }
+      const names = missing.map(c => libEsc(c.name)).join(', ');
+      const urgent = (day === 0 || day === 6);
+      el.className = `rounded-2xl p-3.5 border-2 shadow-sm flex items-center justify-between gap-3 ${urgent ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-amber-50 border-amber-300 text-amber-950'}`;
+      el.innerHTML = `
+        <div class="min-w-0">
+          <div class="text-[10px] font-black uppercase tracking-wider ${urgent ? 'text-rose-700' : 'text-amber-700'}">⚠️ Club Leader Reminder ${urgent ? '• Deadline Soon!' : ''}</div>
+          <div class="text-xs font-bold mt-0.5 leading-snug">ഈ ആഴ്ചയിലെ <b>${names}</b> മാർക്കുകൾ ഇതുവരെ അപ്‌ഡേറ്റ് ചെയ്തിട്ടില്ല. ഞായറാഴ്ചയ്ക്ക് മുൻപ് ചേർത്തില്ലെങ്കിൽ 10 ഡീമെറിറ്റ് പോയിന്റ് തനിയെ കയറും!</div>
+        </div>
+        <button type="button" onclick="switchStudentTab('clubs')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 ${urgent ? 'bg-rose-600 text-white' : 'bg-amber-500 text-slate-950'}">Update →</button>`;
+    }
+
     function renderDemeritLog() {
       const el = document.getElementById('ust-demerit-log'); if (!el) return;
       const ym = curMonthStr();
@@ -5600,7 +5709,7 @@
       el.innerHTML = list.length ? list.map(l => `
         <div class="flex items-center justify-between gap-2 p-2 bg-slate-50 rounded-lg border border-slate-100">
           <div class="min-w-0"><b class="text-slate-800">${libEsc(libStudentName(l.StudentID))}</b> <span class="text-[10px] text-slate-400">${formatCleanDate(l.Date)} • ${libEsc(l.Source || '')}${l.AddedBy ? ' • ' + libEsc(l.AddedBy) : ''}</span><div class="text-[11px] text-slate-600 truncate">${libEsc(l.Reason)}</div></div>
-          <div class="flex items-center gap-1.5 shrink-0"><b class="text-red-600">+${l.Points}</b><button type="button" onclick="deleteDemerit('${l.ID}')" class="px-2 py-0.5 bg-red-100 text-red-700 rounded font-bold text-[10px]">Del</button></div>
+          <div class="flex items-center gap-1.5 shrink-0"><b class="text-red-600">+${l.Points}</b><button type="button" onclick="waiveDemerit('${l.ID}')" class="px-2 py-0.5 bg-amber-100 text-amber-800 rounded font-bold text-[10px]">Waive</button><button type="button" onclick="deleteDemerit('${l.ID}')" class="px-2 py-0.5 bg-red-100 text-red-700 rounded font-bold text-[10px]">Del</button></div>
         </div>`).join('') : '<p class="text-slate-400">No demerit entries this month.</p>';
     }
 
@@ -6420,6 +6529,7 @@ Highlight one strength and one specific area to improve. If any exam or quiz is 
       APP.bonusLogs = APP.bonusLogs || [];
       if (APP.bonusLogs.some(l => String(l.ID) === String(uniqueId))) return false;
       const row = newBonusRow(sid, Number(pts), reason, source, uniqueId);
+      row.AddedBy = 'System (Auto)';
       APP.bonusLogs.push(row);
       persistLocal();
       apiCall({ action: 'saveBonusLog', row });
