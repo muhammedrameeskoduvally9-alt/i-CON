@@ -5703,7 +5703,10 @@
       const el = document.getElementById('st-club-reminder-banner');
       if (!el || !APP.user || APP.user.role !== 'student') return;
       const st = APP.user.data;
-      const myClubs = (APP.config.clubs || []).filter(c => c.leaderId === st.id);
+      const myClubs = (APP.config.clubs || []).filter(c =>
+        c.leaderId === st.id &&
+        String(c.name || '').trim().toLowerCase() !== 'finance club'
+      );
       if (!myClubs.length) {
         el.className = 'hidden';
         el.innerHTML = '';
