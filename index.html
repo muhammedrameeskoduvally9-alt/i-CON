@@ -4109,8 +4109,10 @@
           APP.quizMonthlyScores = monthlyMap;
           localStorage.setItem('icon_quiz_monthly', JSON.stringify(monthlyMap));
 
+          const QUIZ_MISS_DEMERIT_CUTOFF = '2026-12-22';
           const dateSet = new Set();
           const sessionAttemptsByDate = {};
+          const sessionPostedMsByDate = {};
           data.history.forEach(h => {
             if (h.mode === 'UNLOCKED' || h.mode === 'IN_PROGRESS') return;
             const ds = getQuizSessionPostedDate(h);
@@ -4119,17 +4121,49 @@
               if (!sessionAttemptsByDate[ds]) sessionAttemptsByDate[ds] = new Set();
               const sid = String(h.studentId || '').trim().toUpperCase();
               if (sid) sessionAttemptsByDate[ds].add(sid);
+              const qsid = String(h.quizSessionId || '');
+              const tsMatch = qsid.match(/^SES-(\d{13})$/);
+              if (tsMatch) {
+                const ms = Number(tsMatch[1]);
+                if (!sessionPostedMsByDate[ds] || ms > sessionPostedMsByDate[ds]) {
+                  sessionPostedMsByDate[ds] = ms;
+                }
+              }
             }
           });
-          // Auto +1 Demerit for students who missed an expired (24h+) Daily Quiz session
+          // 1) Auto-cleanup any mistakenly added old QuizMissAuto demerits (before 2026-12-22)
+          APP.demeritLogs = APP.demeritLogs || [];
+          const badDemIds = [];
+          APP.demeritLogs = APP.demeritLogs.filter(l => {
+            const idStr = String(l.ID || '');
+            const m = idStr.match(/^DM_DQMISS_(\d{4}-\d{2}-\d{2})_/);
+            if (m && m[1] < QUIZ_MISS_DEMERIT_CUTOFF) {
+              badDemIds.push(idStr);
+              return false;
+            }
+            return true;
+          });
+          if (badDemIds.length > 0) {
+            persistLocal();
+            badDemIds.forEach(id => apiCall({ action: 'deleteDemeritLog', id }));
+            if (typeof syncRestrictionSnapshot === 'function') syncRestrictionSnapshot();
+            if (typeof renderDemeritLog === 'function') renderDemeritLog();
+            if (typeof renderDarkBoard === 'function') renderDarkBoard();
+            if (typeof renderStudentDemeritBar === 'function') renderStudentDemeritBar();
+            if (typeof renderStudentBonusBar === 'function') renderStudentBonusBar();
+          }
+          // 2) Auto +1 Demerit ONLY for newly posted quizzes (from 2026-12-22 onward) after exact 24h expiry
           const curToday = todayStr();
+          const nowMs = Date.now();
           const activeQfs = getQuizFineSettings();
           if (activeQfs.startDate) {
             const newDemRows = [];
-            APP.demeritLogs = APP.demeritLogs || [];
             Object.keys(sessionAttemptsByDate).forEach(qDate => {
-              // Only penalize sessions posted on/after quiz fine start date and strictly before today (>24h closed)
-              if (qDate < activeQfs.startDate || qDate >= curToday) return;
+              if (qDate < QUIZ_MISS_DEMERIT_CUTOFF) return;
+              if (qDate < activeQfs.startDate) return;
+              const postedMs = sessionPostedMsByDate[qDate];
+              // Require exact 24-hour window elapsed for timestamped new sessions
+              if (!postedMs || (nowMs - postedMs) < 24 * 60 * 60 * 1000) return;
               const attended = sessionAttemptsByDate[qDate];
               if (attended.size === 0) return;
               APP.config.students.forEach(st => {
@@ -4144,7 +4178,7 @@
                   Points: 1,
                   Reason: `Missed Daily Quiz (24h expired) — ${qDate}`,
                   Source: 'QuizMissAuto',
-                  AddedBy: 'System',
+                  AddedBy: 'System (Auto)',
                   Timestamp: new Date().toISOString()
                 };
                 APP.demeritLogs.push(dRow);
