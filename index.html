@@ -117,6 +117,8 @@
       <div id="st-special-day-banner" class="hidden"></div>
       <!-- Club Leader Weekly Reminder Banner -->
       <div id="st-club-reminder-banner" class="hidden"></div>
+      <!-- Library Book Due-Date Alert Banner -->
+      <div id="st-lib-due-banner" class="hidden"></div>
 
       <!-- Live Now & Next Schedule Card (12-Hour Clock) -->
       <div id="live-schedule-card" class="bg-gradient-to-br from-[#0f3d3e] to-[#1a5f61] text-white rounded-2xl p-4 shadow-md">
@@ -275,11 +277,17 @@
         <div id="monthly-awards-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
       </div>
 
-      <!-- 4 Teams Live Standings (Competitions + Club + Academic/Projects + Group Team Points, Excluding Daily Routine) -->
-      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="font-extrabold text-slate-800 text-sm">🏆 4 Teams Overall Standings</h3>
-          <span class="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">Comp + Club + Acad (Excl. Daily)</span>
+      <!-- 4 Teams Live Standings (Team Battle) -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-slate-800 text-sm">🏆 Team Battle Leaderboard</h3>
+            <p class="text-[10px] text-slate-500">Comp + Club + Acad + Bonus (Excl. Daily)</p>
+          </div>
+          <div class="inline-flex bg-slate-100 p-0.5 rounded-lg text-[10px] font-bold">
+            <button type="button" id="team-mode-overall" onclick="setTeamBattleMode('overall')" class="px-2.5 py-1 rounded-md bg-brand text-white shadow-sm">Overall</button>
+            <button type="button" id="team-mode-week" onclick="setTeamBattleMode('week')" class="px-2.5 py-1 rounded-md text-slate-600">This Week</button>
+          </div>
         </div>
         <div id="team-standings-list" class="space-y-2.5"></div>
       </div>
@@ -420,6 +428,27 @@
         <div id="my-books-list" class="space-y-2 text-xs"></div>
       </div>
 
+      <!-- Library Catalog Browse & Reserve (All Students) -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-slate-800 text-sm">📚 Library Catalog & Reservation</h3>
+            <p class="text-[10px] text-slate-500">Check live availability & reserve a book (14-day loan period)</p>
+          </div>
+          <div id="st-catalog-counts" class="flex flex-wrap gap-1 text-[10px] font-bold"></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <input type="text" id="st-catalog-search" oninput="renderStudentCatalog()" placeholder="Search book title, author, ID..." class="sm:col-span-2 border border-slate-200 rounded-lg px-2.5 py-2" />
+          <select id="st-catalog-filter" onchange="renderStudentCatalog()" class="border border-slate-200 rounded-lg px-2.5 py-2 font-bold bg-white">
+            <option value="ALL">All Books</option>
+            <option value="Available">Available Only</option>
+            <option value="Issued">Issued Only</option>
+            <option value="Reserved">Reserved Only</option>
+          </select>
+        </div>
+        <div id="st-catalog-list" class="space-y-1.5 text-xs max-h-80 overflow-y-auto"></div>
+      </div>
+
       <!-- Leave Application -->
       <div class="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm space-y-3">
         <h3 class="font-extrabold text-slate-800 text-sm">🗓️ Leave Application</h3>
@@ -520,12 +549,19 @@
             <div class="brand-place">Puthuppadam Ayikkarappadi</div>
           </div>
         </div>
+        <div class="flex items-center justify-between gap-2 no-print">
+          <span class="text-[10px] font-bold uppercase text-slate-400">Report Period</span>
+          <div class="inline-flex bg-slate-100 p-0.5 rounded-lg text-[10px] font-bold">
+            <button type="button" id="st-rep-period-month" onclick="setStudentReportPeriod('month')" class="px-2.5 py-1 rounded-md bg-brand text-white">This Month</button>
+            <button type="button" id="st-rep-period-week" onclick="setStudentReportPeriod('week')" class="px-2.5 py-1 rounded-md text-slate-600">Last 7 Days</button>
+          </div>
+        </div>
         <div id="rep-body" class="grid grid-cols-2 gap-2 text-xs"></div>
-        <div class="flex gap-2 pt-2 no-print">
-          <button onclick="shareReportWhatsApp()" class="flex-1 bg-emerald-600 text-white text-xs font-bold py-2.5 rounded-xl flex items-center justify-center gap-1.5">
-            <span>Share on WhatsApp</span>
-          </button>
-          <button onclick="window.print()" class="px-4 bg-slate-800 text-white text-xs font-bold py-2.5 rounded-xl">Print A5</button>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 no-print">
+          <button type="button" onclick="openReportCardModal(APP.user.data.id, window._stReportPeriod || 'month')" class="col-span-2 sm:col-span-1 bg-brand text-white text-xs font-bold py-2.5 rounded-xl shadow-sm">🖼️ Card Preview</button>
+          <button type="button" onclick="shareProgressCardPNG(APP.user.data.id, window._stReportPeriod || 'month')" class="bg-emerald-600 text-white text-xs font-bold py-2.5 rounded-xl">📤 Share PNG</button>
+          <button type="button" onclick="shareReportWhatsApp(APP.user.data.id, window._stReportPeriod || 'month')" class="bg-teal-700 text-white text-xs font-bold py-2.5 rounded-xl">💬 WhatsApp</button>
+          <button type="button" onclick="window.print()" class="bg-slate-800 text-white text-xs font-bold py-2.5 rounded-xl">🖨️ Print A5</button>
         </div>
       </div>
     </section>
@@ -1827,6 +1863,7 @@
 
       renderSpecialDayBanner();
       if (typeof renderClubLeaderReminder === 'function') renderClubLeaderReminder();
+      if (typeof renderStudentLibDueAlert === 'function') renderStudentLibDueAlert();
       renderStudentAIMentorCard();
       renderStudentExamResults();
       renderStudentFines();
@@ -2406,31 +2443,7 @@
         `).join('') : `<p class="text-slate-400">No competition results recorded yet.</p>`;
       }
 
-      const teamTotals = APP.config.teams.map(t => {
-        const members = allRanked.filter(s => s.team === t);
-        const indComp = members.reduce((sum, s) => sum + s.scores.comp, 0);
-        const directTeamComp = APP.competitions
-          .filter(c => c.StudentID === `TEAM:${t}`)
-          .reduce((sum, r) => sum + (Number(r.Points) || 0), 0);
-        const compPts = indComp + directTeamComp;
-        const clubPts = members.reduce((sum, s) => sum + s.scores.club, 0);
-        const acadPts = members.reduce((sum, s) => sum + s.scores.acad, 0);
-        const pts = compPts + clubPts + acadPts;
-        return { team: t, pts, compPts, clubPts, acadPts };
-      }).sort((a, b) => b.pts - a.pts);
-
-      document.getElementById('team-standings-list').innerHTML = teamTotals.map((t, i) => `
-        <div class="flex items-center justify-between p-2.5 rounded-xl ${i === 0 ? 'bg-amber-50 border border-amber-200' : 'bg-slate-50'}">
-          <div class="flex items-center gap-2.5">
-            <span class="w-6 h-6 rounded-full bg-brand text-white text-xs font-extrabold flex items-center justify-center">${i + 1}</span>
-            <div>
-              <div class="font-bold text-xs text-slate-800">${t.team}</div>
-              <div class="text-[10px] text-slate-500">Comp: <b>${t.compPts}</b> • Club: <b>${t.clubPts}</b> • Acad/Proj: <b>${t.acadPts}</b></div>
-            </div>
-          </div>
-          <span class="font-black text-sm text-brand">${t.pts} pts</span>
-        </div>
-      `).join('');
+      renderTeamBattleBoard(allRanked);
 
       const filtered = allRanked
         .filter(s => APP.lbCat === 'All' || s.category.toLowerCase() === APP.lbCat.toLowerCase())
@@ -2850,19 +2863,47 @@
       alert('Personal profile updated!');
     }
 
-    function shareReportWhatsApp() {
-      const st = APP.user.data;
-      const scores = getStudentScores(st.id);
-      const prof = (APP.config.profiles && APP.config.profiles[st.id]) || {};
-      const msg = `*${getInst().fullName} - Monthly Progress Report*%0A*Student:* ${st.name} (${st.id})%0A*Batch:* ${st.batch} | *Team:* ${st.team}%0A• Daily Routine Score: *${scores.daily} pts*%0A• Competition Score: *${scores.comp} pts*%0A• Club Performance: *${scores.club} pts*%0A• Academic & Projects: *${scores.acad} pts*%0A_Generated via ${getInst().portalName} Dars Portal_`;
-      const phone = prof.phone ? prof.phone.replace(/\D/g, '') : '';
-      window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+    function shareReportWhatsApp(studentId, period) {
+      const sid = studentId || (APP.user && APP.user.data ? APP.user.data.id : '');
+      const per = period || window._stReportPeriod || 'month';
+      const data = computeStudentReportData(sid, per);
+      if (!data) return;
+      const prof = (APP.config.profiles && APP.config.profiles[sid]) || {};
+      const inst = getInst();
+      const lines = [
+        `*${inst.fullName}*`,
+        `*${data.periodTitle} Progress Report Card*`,
+        `────────────────`,
+        `*Student:* ${data.student.name} (${data.student.id})`,
+        `*Batch:* ${data.student.batch} | *Team:* ${data.student.team}`,
+        `*Category Rank:* #${data.rank} in ${data.student.category} | *Grade:* ${data.grade}`,
+        ``,
+        `• Daily Routine: *${data.dailyPts} pts* (${data.dailyDays} days logged)`,
+        `• i-Quest Quiz: *${data.quizPts} pts* (${data.quizCount} attended)`,
+        `• Competitions: *${data.compPts} pts*`,
+        `• Club Performance: *${data.clubPts} pts*`,
+        `• Academic & Projects: *${data.acadPts} pts*`,
+        `• Bonus Points: *+${data.bonusPts}*`,
+        `• Demerit Points: *-${data.demeritPts}*`,
+        ``,
+        data.borrowedCount > 0
+          ? `📚 Library Books: ${data.borrowedCount} borrowed${data.overdueCount > 0 ? ` (${data.overdueCount} overdue)` : ''}`
+          : `📚 Library Books: All clear`,
+        data.latestRemark ? `👨‍🏫 Ustad Remark: _"${data.latestRemark}"_` : ``,
+        ``,
+        `_Generated via ${inst.portalName || 'i-Con'} Dars Portal • ${todayStr()}_`
+      ].filter(x => x !== null);
+      const phone = prof.phone ? String(prof.phone).replace(/\D/g, '') : '';
+      const waPhone = phone.length === 10 ? '91' + phone : phone;
+      window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank');
     }
 
     function switchStTab(tab) {
       ['home', 'ranks', 'activities', 'profile'].forEach(t => {
         document.getElementById(`st-tab-${t}`).classList.toggle('hidden', t !== tab);
       });
+      if (tab === 'activities' && typeof renderStudentCatalog === 'function') renderStudentCatalog();
+      if (tab === 'home' && typeof renderStudentLibDueAlert === 'function') renderStudentLibDueAlert();
       document.querySelectorAll('.st-nav-btn').forEach(b => {
         b.classList.toggle('text-brand', b.dataset.tab === tab);
       });
@@ -4429,6 +4470,7 @@
             </div>
             <div class="flex items-center gap-1.5">
               <span class="font-bold text-brand mr-1">D:${sc.daily} | C:${sc.comp}${getFineSettings().startDate ? ` | <span class="text-red-600">Fine:₹${sf.due}</span>` : ''}</span>
+              <button type="button" onclick="openReportCardModal('${s.id}', 'month')" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 font-bold rounded-lg border border-emerald-200">📊 Report</button>
               <button type="button" onclick="viewStudentDirectory('${s.id}')" class="px-2.5 py-1 bg-teal-50 text-brand font-bold rounded-lg border border-teal-200">Details</button>
               <button type="button" onclick="editStudent('${s.id}')" class="px-2.5 py-1 bg-amber-100 text-amber-800 font-bold rounded-lg">Edit</button>
               <button type="button" onclick="deleteStudent('${s.id}')" class="px-2.5 py-1 bg-red-100 text-red-700 font-bold rounded-lg">Del</button>
@@ -5293,6 +5335,7 @@
             <option value="ALL">All Books</option>
             <option value="Available">Available Only</option>
             <option value="Issued">Issued (Taken) Only</option>
+            <option value="Reserved">Reserved Only</option>
           </select>
         </div>
         <p class="text-[10px] text-slate-400">To issue a book: choose the student above, then tap <b>Issue</b> on the book.</p>
@@ -5344,8 +5387,13 @@
       const h = libHistory(b);
       h.push({ studentId: sid, issued: todayStr(), returned: '', issuedBy: APP.user.data.name });
       b.HistoryJSON = JSON.stringify(h);
+      if (APP.config.libraryReservations && APP.config.libraryReservations[b.ID]) {
+        delete APP.config.libraryReservations[b.ID];
+        saveLibraryReservationsToCloud();
+      }
       libSave(b);
       refreshLibraryDesks();
+      if (typeof renderStudentCatalog === 'function') renderStudentCatalog();
     }
     function returnLibraryBook(id) {
       const b = APP.libraryBooks.find(x => x.ID === id);
@@ -5415,25 +5463,33 @@
       const books = APP.libraryBooks || [];
       const q = (document.getElementById(p + '-lib-search').value || '').toLowerCase();
       const f = document.getElementById(p + '-lib-filter').value;
+      const resMap = getLibReservations();
       const issuedN = books.filter(b => b.Status === 'Issued').length;
+      const reservedN = books.filter(b => !!resMap[b.ID]).length;
       document.getElementById(p + '-lib-counts').innerHTML = `
         <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Total ${books.length}</span>
-        <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Available ${books.length - issuedN}</span>
-        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Issued ${issuedN}</span>`;
+        <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Avail ${books.length - issuedN}</span>
+        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Issued ${issuedN}</span>
+        ${reservedN ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Res. ${reservedN}</span>` : ''}`;
       const rows = books.filter(b => {
-        if (f !== 'ALL' && (b.Status === 'Issued' ? 'Issued' : 'Available') !== f) return false;
+        if (f === 'Reserved') { if (!resMap[b.ID]) return false; }
+        else if (f !== 'ALL' && (b.Status === 'Issued' ? 'Issued' : 'Available') !== f) return false;
         if (!q) return true;
         const who = b.Status === 'Issued' ? libStudentName(b.IssuedTo) + ' ' + b.IssuedTo : '';
-        return [b.Title, b.Author, b.Category, b.BookID, b.Language, who].join(' ').toLowerCase().includes(q);
+        const resWho = resMap[b.ID] ? (resMap[b.ID].studentName + ' ' + resMap[b.ID].studentId) : '';
+        return [b.Title, b.Author, b.Category, b.BookID, b.Language, who, resWho].join(' ').toLowerCase().includes(q);
       }).slice().reverse();
       list.innerHTML = rows.length ? rows.map(b => {
         const issued = b.Status === 'Issued';
+        const due = issued ? getLibDueInfo(b.IssuedDate) : null;
+        const res = resMap[b.ID];
         return `
-          <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border ${issued ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100'}">
+          <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border ${due && due.isOverdue ? 'bg-red-50 border-red-200' : issued ? 'bg-amber-50 border-amber-200' : res ? 'bg-indigo-50/50 border-indigo-200' : 'bg-slate-50 border-slate-100'}">
             <div class="flex-1 min-w-0">
-              <div class="font-bold text-slate-800">${libEsc(b.Title)} <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${issued ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${issued ? 'Issued' : 'Available'}</span></div>
+              <div class="font-bold text-slate-800">${libEsc(b.Title)} <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${issued ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${issued ? 'Issued' : 'Available'}</span>${due && due.isOverdue ? ` <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-600 text-white">Overdue ${Math.abs(due.daysLeft)}d</span>` : due && due.isSoon ? ` <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-500 text-white">Due ${due.daysLeft}d</span>` : ''}</div>
               <div class="text-[10px] text-slate-500">${b.BookID ? '<b>' + libEsc(b.BookID) + '</b> • ' : ''}${libEsc(b.Author || 'Unknown author')}${b.Language ? ' • ' + libEsc(b.Language) : ''}${b.Category ? ' • ' + libEsc(b.Category) : ''}${Number(b.Price) > 0 ? ' • <b class="text-emerald-700">₹' + Number(b.Price) + '</b>' : ''}</div>
-              ${issued ? `<div class="text-[11px] text-amber-900 mt-0.5">📌 Taken by <b>${libEsc(libStudentName(b.IssuedTo))}</b> (${libEsc(b.IssuedTo)}) on ${formatCleanDate(b.IssuedDate)}</div>` : ''}
+              ${issued ? `<div class="text-[11px] text-amber-900 mt-0.5">📌 Taken by <b>${libEsc(libStudentName(b.IssuedTo))}</b> (${libEsc(b.IssuedTo)}) on ${formatCleanDate(b.IssuedDate)}${due ? ` • Due: <b>${due.dueStr}</b>` : ''}</div>` : ''}
+              ${res ? `<div class="text-[11px] text-indigo-800 mt-0.5 flex flex-wrap items-center gap-1.5">🔖 Reserved by <b>${libEsc(res.studentName)}</b> (${libEsc(res.studentId)}) • ${res.date} <button type="button" onclick="cancelLibraryReservation('${b.ID}', true)" class="text-[10px] text-red-600 font-bold underline">Clear</button></div>` : ''}
             </div>
             <div class="flex items-center gap-1 shrink-0">
               ${issued
@@ -5454,11 +5510,24 @@
       const past = [];
       books.forEach(b => libHistory(b).forEach(h => { if (h.studentId === id && h.returned) past.push({ title: b.Title, author: b.Author, issued: h.issued, returned: h.returned }); }));
       past.sort((a, b) => String(b.returned).localeCompare(String(a.returned)));
-      el.innerHTML = (cur.length ? cur.map(b => `
-        <div class="flex items-center justify-between bg-amber-50 border border-amber-200 p-2.5 rounded-xl">
-          <div><div class="font-bold text-slate-800">${libEsc(b.Title)}</div><div class="text-[10px] text-slate-500">${libEsc(b.Author || '')} • Taken on ${formatCleanDate(b.IssuedDate)}</div></div>
-          <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">With you</span>
-        </div>`).join('') : `<p class="text-slate-400">You have no library books right now.</p>`)
+      const resMap = getLibReservations();
+      const myRes = books.filter(b => resMap[b.ID] && resMap[b.ID].studentId === id);
+      el.innerHTML = (cur.length ? cur.map(b => {
+        const due = getLibDueInfo(b.IssuedDate);
+        return `
+        <div class="flex items-center justify-between gap-2 ${due && due.isOverdue ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'} border p-2.5 rounded-xl">
+          <div>
+            <div class="font-bold text-slate-800">${libEsc(b.Title)}</div>
+            <div class="text-[10px] text-slate-500">${libEsc(b.Author || '')} • Taken ${formatCleanDate(b.IssuedDate)}${due ? ` • Due <b>${due.dueStr}</b>` : ''}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${due && due.isOverdue ? 'bg-red-600 text-white' : due && due.isSoon ? 'bg-orange-500 text-white' : 'bg-amber-100 text-amber-800'}">${due && due.isOverdue ? `Overdue ${Math.abs(due.daysLeft)}d` : due && due.isSoon ? `Due in ${due.daysLeft}d` : 'With you'}</span>
+        </div>`;
+      }).join('') : `<p class="text-slate-400">You have no library books right now.</p>`)
+        + (myRes.length ? `<div class="pt-2 text-[10px] font-bold uppercase text-indigo-600">🔖 My Reservations (${myRes.length})</div>` + myRes.map(b => `
+        <div class="flex items-center justify-between gap-2 bg-indigo-50 border border-indigo-200 p-2 rounded-xl">
+          <div><div class="font-bold text-slate-800">${libEsc(b.Title)}</div><div class="text-[10px] text-indigo-700">${b.Status === 'Issued' ? 'Currently issued — waiting for return' : 'Available — collect from library'}</div></div>
+          <button type="button" onclick="cancelLibraryReservation('${b.ID}')" class="px-2 py-1 bg-white border border-red-200 text-red-600 rounded-lg text-[10px] font-bold">Cancel</button>
+        </div>`).join('') : '')
         + (past.length ? `<div class="pt-2 text-[10px] font-bold uppercase text-slate-400">Returned earlier</div>` + past.map(h => `
         <div class="flex items-center justify-between bg-slate-50 p-2 rounded-xl">
           <div><div class="font-semibold text-slate-700">${libEsc(h.title)}</div><div class="text-[10px] text-slate-500">${formatCleanDate(h.issued)} → ${formatCleanDate(h.returned)}</div></div>
@@ -6339,7 +6408,7 @@
       APP.config = APP.config || {};
       APP.config.specialBanner = bannerObj;
       persistLocal();
-      apiCall({ action: 'saveConfig', config: APP.config });
+      apiCall({ action: 'syncConfig', config: APP.config });
       renderSpecialDayBanner();
       alert(bannerObj.active ? '✅ Special Day Banner Published to Student Home!' : 'Banner saved (currently hidden).');
     }
@@ -6349,7 +6418,7 @@
       APP.config.specialBanner = { active: false, theme: 'eid', badge: '', date: '', title: '', message: '', btnText: '', btnUrl: '' };
       loadSpecialBannerForm();
       persistLocal();
-      apiCall({ action: 'saveConfig', config: APP.config });
+      apiCall({ action: 'syncConfig', config: APP.config });
       renderSpecialDayBanner();
       alert('Special Day Banner hidden from Student Home.');
     }
@@ -6660,6 +6729,664 @@ Highlight one strength and one specific area to improve. If any exam or quiz is 
       if (added > 0 && typeof renderStudentBonusBar === 'function') renderStudentBonusBar();
     }
 
+  </script>
+
+  <!-- REPORT CARD PREVIEW MODAL -->
+  <div id="report-card-modal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-[70] flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl max-w-md w-full max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 bg-[#0f3d3e] text-white flex items-center justify-between gap-2">
+        <div>
+          <h3 class="font-extrabold text-sm leading-tight">📊 Progress Report Card</h3>
+          <p id="rc-modal-sub" class="text-[10px] text-teal-200">High-resolution PNG ready for WhatsApp</p>
+        </div>
+        <button type="button" onclick="closeReportCardModal()" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold">✕</button>
+      </div>
+      <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+        <span class="text-[10px] font-bold uppercase text-slate-500">Period</span>
+        <div class="inline-flex bg-white border border-slate-200 p-0.5 rounded-lg text-[10px] font-bold">
+          <button type="button" id="rc-btn-month" onclick="switchModalReportPeriod('month')" class="px-3 py-1 rounded-md bg-brand text-white">This Month</button>
+          <button type="button" id="rc-btn-week" onclick="switchModalReportPeriod('week')" class="px-3 py-1 rounded-md text-slate-600">Last 7 Days</button>
+        </div>
+      </div>
+      <div class="p-3 overflow-y-auto flex-1 bg-slate-100 flex items-center justify-center">
+        <canvas id="rc-preview-canvas" class="w-full h-auto rounded-xl shadow-md bg-white"></canvas>
+      </div>
+      <div class="p-3 bg-white border-t border-slate-200 grid grid-cols-3 gap-2">
+        <button type="button" onclick="downloadProgressCardPNG(window._rcStudentId, window._rcPeriod)" class="bg-slate-800 text-white text-xs font-bold py-2.5 rounded-xl">⬇️ Save PNG</button>
+        <button type="button" onclick="shareProgressCardPNG(window._rcStudentId, window._rcPeriod)" class="bg-emerald-600 text-white text-xs font-bold py-2.5 rounded-xl">📤 Share Card</button>
+        <button type="button" onclick="shareReportWhatsApp(window._rcStudentId, window._rcPeriod)" class="bg-teal-700 text-white text-xs font-bold py-2.5 rounded-xl">💬 WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. LIBRARY DUE-DATE ALERTS & RESERVATIONS (Synced via syncConfig)
+    // =========================================================================
+    const LIB_LOAN_DAYS_DEFAULT = 14;
+    function getLibLoanDays() {
+      const n = Number(APP.config && APP.config.libraryLoanDays);
+      return (n > 0 && n <= 90) ? n : LIB_LOAN_DAYS_DEFAULT;
+    }
+    function getLibDueInfo(issuedDate) {
+      const clean = formatCleanDate(issuedDate);
+      if (!clean || !/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+      const loanDays = getLibLoanDays();
+      const dt = new Date(clean + 'T00:00:00');
+      if (isNaN(dt.getTime())) return null;
+      dt.setDate(dt.getDate() + loanDays);
+      const dueStr = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+      const today = new Date(todayStr() + 'T00:00:00');
+      const daysLeft = Math.round((dt.getTime() - today.getTime()) / 86400000);
+      return { dueStr, daysLeft, isOverdue: daysLeft < 0, isSoon: daysLeft >= 0 && daysLeft <= 3 };
+    }
+    function getLibReservations() {
+      if (!APP.config) return {};
+      if (!APP.config.libraryReservations || typeof APP.config.libraryReservations !== 'object') {
+        APP.config.libraryReservations = {};
+      }
+      return APP.config.libraryReservations;
+    }
+    function saveLibraryReservationsToCloud() {
+      persistLocal();
+      apiCall({ action: 'syncConfig', config: APP.config });
+    }
+    function reserveLibraryBook(bookId) {
+      if (!APP.user || APP.user.role !== 'student') return;
+      const st = APP.user.data;
+      const b = (APP.libraryBooks || []).find(x => x.ID === bookId);
+      if (!b) return;
+      const resMap = getLibReservations();
+      if (resMap[bookId] && resMap[bookId].studentId !== st.id) {
+        return alert(`Already reserved by ${resMap[bookId].studentName}.`);
+      }
+      resMap[bookId] = {
+        studentId: st.id,
+        studentName: st.name,
+        date: todayStr()
+      };
+      saveLibraryReservationsToCloud();
+      renderStudentCatalog();
+      if (typeof renderStudentLibraryBooks === 'function') renderStudentLibraryBooks();
+      refreshLibraryDesks();
+    }
+    function cancelLibraryReservation(bookId, isAdmin) {
+      const resMap = getLibReservations();
+      const existing = resMap[bookId];
+      if (!existing) return;
+      if (!isAdmin && APP.user && APP.user.role === 'student' && existing.studentId !== APP.user.data.id) return;
+      delete resMap[bookId];
+      saveLibraryReservationsToCloud();
+      if (typeof renderStudentCatalog === 'function') renderStudentCatalog();
+      if (typeof renderStudentLibraryBooks === 'function') renderStudentLibraryBooks();
+      refreshLibraryDesks();
+    }
+    function renderStudentLibDueAlert() {
+      const el = document.getElementById('st-lib-due-banner');
+      if (!el || !APP.user || APP.user.role !== 'student') {
+        if (el) { el.classList.add('hidden'); el.innerHTML = ''; }
+        return;
+      }
+      const sid = APP.user.data.id;
+      const myIssued = (APP.libraryBooks || []).filter(b => b.Status === 'Issued' && String(b.IssuedTo) === sid);
+      const alerts = myIssued.map(b => ({ b, due: getLibDueInfo(b.IssuedDate) }))
+        .filter(x => x.due && (x.due.isOverdue || x.due.isSoon))
+        .sort((a, b) => a.due.daysLeft - b.due.daysLeft);
+      if (!alerts.length) {
+        el.classList.add('hidden');
+        el.innerHTML = '';
+        return;
+      }
+      const hasOverdue = alerts.some(x => x.due.isOverdue);
+      el.classList.remove('hidden');
+      el.innerHTML = `
+        <div class="${hasOverdue ? 'bg-red-50 border-red-300 text-red-900' : 'bg-amber-50 border-amber-300 text-amber-900'} border-2 rounded-2xl p-3.5 shadow-sm flex items-start justify-between gap-2.5">
+          <div class="flex-1 min-w-0">
+            <div class="text-[11px] font-black uppercase tracking-wide flex items-center gap-1.5">
+              <span>${hasOverdue ? '🚨 LIBRARY BOOK OVERDUE' : '⏰ LIBRARY RETURN REMINDER'}</span>
+            </div>
+            <div class="text-xs mt-1 space-y-0.5">
+              ${alerts.map(x => `<div><b>${libEsc(x.b.Title)}</b> — ${x.due.isOverdue ? `<span class="font-bold text-red-700">${Math.abs(x.due.daysLeft)} ദിവസം ലേറ്റ്! (Due: ${x.due.dueStr})</span>` : `<span>${x.due.daysLeft === 0 ? 'ഇന്ന് തിരിച്ചു നൽകണം' : `${x.due.daysLeft} ദിവസത്തിനകം തിരിച്ചു നൽകണം`} (Due: ${x.due.dueStr})</span>`}</div>`).join('')}
+            </div>
+          </div>
+          <button type="button" onclick="switchStTab('profile')" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold ${hasOverdue ? 'bg-red-600 text-white' : 'bg-amber-500 text-white'}">View →</button>
+        </div>`;
+    }
+    function renderStudentCatalog() {
+      const list = document.getElementById('st-catalog-list');
+      const cntEl = document.getElementById('st-catalog-counts');
+      if (!list || !APP.user || APP.user.role !== 'student') return;
+      const sid = APP.user.data.id;
+      const books = APP.libraryBooks || [];
+      const resMap = getLibReservations();
+      const q = (document.getElementById('st-catalog-search')?.value || '').toLowerCase().trim();
+      const f = document.getElementById('st-catalog-filter')?.value || 'ALL';
+      const issuedN = books.filter(b => b.Status === 'Issued').length;
+      const resN = books.filter(b => !!resMap[b.ID]).length;
+      if (cntEl) {
+        cntEl.innerHTML = `
+          <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Total ${books.length}</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Avail ${books.length - issuedN}</span>
+          <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Issued ${issuedN}</span>
+          ${resN ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Res. ${resN}</span>` : ''}`;
+      }
+      const rows = books.filter(b => {
+        if (f === 'Reserved') { if (!resMap[b.ID]) return false; }
+        else if (f !== 'ALL' && (b.Status === 'Issued' ? 'Issued' : 'Available') !== f) return false;
+        if (!q) return true;
+        return [b.Title, b.Author, b.Category, b.BookID, b.Language].join(' ').toLowerCase().includes(q);
+      }).slice(0, 120);
+      list.innerHTML = rows.length ? rows.map(b => {
+        const issued = b.Status === 'Issued';
+        const due = issued ? getLibDueInfo(b.IssuedDate) : null;
+        const res = resMap[b.ID];
+        const isMyRes = res && res.studentId === sid;
+        const isMyBook = issued && String(b.IssuedTo) === sid;
+        return `
+          <div class="flex items-start justify-between gap-2 p-2.5 rounded-xl border ${isMyBook ? 'bg-amber-50 border-amber-200' : isMyRes ? 'bg-indigo-50 border-indigo-200' : 'bg-slate-50 border-slate-100'}">
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-slate-800 leading-snug">
+                ${libEsc(b.Title)}
+                <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${issued ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${issued ? 'Issued' : 'Available'}</span>
+              </div>
+              <div class="text-[10px] text-slate-500 mt-0.5">${b.BookID ? '<b>' + libEsc(b.BookID) + '</b> • ' : ''}${libEsc(b.Author || 'Unknown')}${b.Category ? ' • ' + libEsc(b.Category) : ''}</div>
+              ${issued && due ? `<div class="text-[10px] ${due.isOverdue ? 'text-red-600 font-bold' : 'text-amber-800'} mt-0.5">${isMyBook ? '📌 With you • ' : ''}Expected return: ${due.dueStr}</div>` : ''}
+              ${res ? `<div class="text-[10px] text-indigo-700 font-semibold mt-0.5">🔖 Reserved by ${isMyRes ? 'you' : libEsc(res.studentName)}</div>` : ''}
+            </div>
+            <div class="shrink-0">
+              ${isMyBook ? `<span class="px-2 py-1 rounded-lg bg-amber-200 text-amber-900 text-[10px] font-bold">With You</span>`
+                : isMyRes ? `<button type="button" onclick="cancelLibraryReservation('${b.ID}')" class="px-2.5 py-1 bg-white border border-red-200 text-red-600 rounded-lg text-[10px] font-bold">Cancel</button>`
+                : !res ? `<button type="button" onclick="reserveLibraryBook('${b.ID}')" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[10px] font-bold">Reserve</button>`
+                : `<span class="px-2 py-1 rounded-lg bg-slate-200 text-slate-500 text-[10px] font-bold">Reserved</span>`}
+            </div>
+          </div>`;
+      }).join('') : `<p class="text-slate-400 py-2">No books match your search.</p>`;
+      if (books.length > 120 && !q && f === 'ALL') {
+        list.innerHTML += `<p class="text-[10px] text-center text-slate-400 py-1.5">Showing first 120 of ${books.length} books — use search above to find any title.</p>`;
+      }
+    }
+
+    // =========================================================================
+    // 2. ENHANCED TEAM BATTLE LEADERBOARD
+    // =========================================================================
+    window._teamBattleMode = 'overall';
+    function setTeamBattleMode(mode) {
+      window._teamBattleMode = mode;
+      const ov = document.getElementById('team-mode-overall');
+      const wk = document.getElementById('team-mode-week');
+      if (ov && wk) {
+        ov.className = mode === 'overall' ? 'px-2.5 py-1 rounded-md bg-brand text-white shadow-sm' : 'px-2.5 py-1 rounded-md text-slate-600';
+        wk.className = mode === 'week' ? 'px-2.5 py-1 rounded-md bg-brand text-white shadow-sm' : 'px-2.5 py-1 rounded-md text-slate-600';
+      }
+      if (typeof renderLeaderboards === 'function') renderLeaderboards();
+    }
+    function renderTeamBattleBoard(allRanked) {
+      const box = document.getElementById('team-standings-list');
+      if (!box) return;
+      const mode = window._teamBattleMode || 'overall';
+      const cutoff = new Date(todayStr() + 'T00:00:00');
+      cutoff.setDate(cutoff.getDate() - 6);
+      const cutStr = cutoff.getFullYear() + '-' + String(cutoff.getMonth() + 1).padStart(2, '0') + '-' + String(cutoff.getDate()).padStart(2, '0');
+      const inRange = d => mode !== 'week' || (formatCleanDate(d) >= cutStr);
+
+      const teamTotals = (APP.config.teams || []).map(t => {
+        const members = allRanked.filter(s => s.team === t);
+        const memberScores = members.map(s => {
+          let comp = 0, club = 0, acad = 0, bonus = 0;
+          if (mode === 'overall') {
+            comp = s.scores.comp;
+            club = s.scores.club;
+            acad = s.scores.acad;
+            bonus = (APP.bonusLogs || []).filter(b => b.StudentID === s.id).reduce((acc, b) => acc + (Number(b.Points) || 0), 0);
+          } else {
+            comp = (APP.competitions || []).filter(c => c.StudentID === s.id && inRange(c.Date)).reduce((acc, c) => acc + (Number(c.Points) || 0), 0);
+            club = (APP.clubPoints || []).filter(c => c.StudentID === s.id && inRange(c.Date)).reduce((acc, c) => acc + (Number(c.Points) || 0), 0);
+            acad = (APP.evaluations || []).filter(e => e.StudentID === s.id && inRange(e.Date)).reduce((acc, e) => acc + (Number(e.Points) || 0), 0)
+                 + (APP.projects || []).filter(p => p.StudentID === s.id && inRange(p.Date)).reduce((acc, p) => acc + (Number(p.Points) || 0), 0);
+            bonus = (APP.bonusLogs || []).filter(b => b.StudentID === s.id && inRange(b.Date)).reduce((acc, b) => acc + (Number(b.Points) || 0), 0);
+          }
+          return { name: s.name, id: s.id, total: comp + club + acad + bonus, comp, club, acad, bonus };
+        }).sort((a, b) => b.total - a.total);
+
+        const directTeamComp = (APP.competitions || [])
+          .filter(c => c.StudentID === `TEAM:${t}` && inRange(c.Date))
+          .reduce((sum, r) => sum + (Number(r.Points) || 0), 0);
+        const compPts = memberScores.reduce((sum, m) => sum + m.comp, 0) + directTeamComp;
+        const clubPts = memberScores.reduce((sum, m) => sum + m.club, 0);
+        const acadPts = memberScores.reduce((sum, m) => sum + m.acad, 0);
+        const bonusPts = memberScores.reduce((sum, m) => sum + m.bonus, 0);
+        const pts = compPts + clubPts + acadPts + bonusPts;
+        const avg = members.length ? (pts / members.length).toFixed(1) : '0.0';
+        const top2 = memberScores.slice(0, 2).filter(m => m.total > 0);
+        return { team: t, pts, compPts, clubPts, acadPts, bonusPts, count: members.length, avg, top2 };
+      }).sort((a, b) => b.pts - a.pts);
+
+      const maxPts = Math.max(1, ...teamTotals.map(t => t.pts));
+      const barColors = [
+        'from-amber-400 to-amber-600',
+        'from-teal-500 to-emerald-600',
+        'from-indigo-400 to-indigo-600',
+        'from-slate-400 to-slate-600'
+      ];
+      const leader = teamTotals[0];
+      const spotlight = leader && leader.pts > 0 ? `
+        <div class="rounded-2xl p-3.5 bg-gradient-to-br from-[#0f3d3e] via-[#155456] to-[#0a2a2b] text-white shadow-md flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">👑 ${mode === 'week' ? 'Weekly Leader' : 'Leading Team'}</div>
+            <div class="text-base font-black tracking-tight mt-0.5">${libEsc(leader.team)}</div>
+            <div class="text-[10px] text-teal-100 mt-0.5">${leader.count} members • Avg <b>${leader.avg} pts/student</b></div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-2xl font-black text-amber-300 leading-none">${leader.pts}</div>
+            <div class="text-[9px] uppercase font-bold text-teal-200 mt-1">Total Pts</div>
+          </div>
+        </div>` : '';
+
+      box.innerHTML = spotlight + teamTotals.map((t, i) => {
+        const pct = Math.max(t.pts > 0 ? 6 : 0, Math.round((t.pts / maxPts) * 100));
+        return `
+          <div class="p-3 rounded-xl border ${i === 0 ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50 border-slate-100'} space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-6 h-6 rounded-full shrink-0 ${i === 0 ? 'bg-amber-500' : 'bg-brand'} text-white text-xs font-extrabold flex items-center justify-center">${i === 0 ? '🥇' : i + 1}</span>
+                <div class="min-w-0">
+                  <div class="font-extrabold text-xs text-slate-800 truncate">${libEsc(t.team)}</div>
+                  <div class="text-[10px] text-slate-500">Comp <b>${t.compPts}</b> • Club <b>${t.clubPts}</b> • Acad <b>${t.acadPts}</b> • Bonus <b>${t.bonusPts}</b></div>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="font-black text-sm text-brand leading-none">${t.pts} pts</div>
+                <div class="text-[9px] font-bold text-slate-400 mt-0.5">Avg ${t.avg} (${t.count})</div>
+              </div>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200/80 rounded-full overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r ${barColors[i] || barColors[3]} transition-all duration-500" style="width:${pct}%"></div>
+            </div>
+            ${t.top2.length ? `<div class="text-[10px] text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5">
+              ${t.top2.map((m, idx) => `<span>${idx === 0 ? '⭐' : '•'} <b>${libEsc(m.name)}</b> (${m.total})</span>`).join('')}
+            </div>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 3. STANDARD-GRADE PROGRESS REPORT CARD (1080x1350 PNG + SHARE + MODAL)
+    // =========================================================================
+    window._stReportPeriod = 'month';
+    window._rcStudentId = '';
+    window._rcPeriod = 'month';
+
+    function setStudentReportPeriod(period) {
+      window._stReportPeriod = period;
+      const bm = document.getElementById('st-rep-period-month');
+      const bw = document.getElementById('st-rep-period-week');
+      if (bm && bw) {
+        bm.className = period === 'month' ? 'px-2.5 py-1 rounded-md bg-brand text-white' : 'px-2.5 py-1 rounded-md text-slate-600';
+        bw.className = period === 'week' ? 'px-2.5 py-1 rounded-md bg-brand text-white' : 'px-2.5 py-1 rounded-md text-slate-600';
+      }
+      if (typeof renderStudentProfile === 'function') renderStudentProfile();
+    }
+
+    function computeStudentReportData(sid, period) {
+      const students = (APP.config && APP.config.students) || [];
+      const student = students.find(s => s.id === sid);
+      if (!student) return null;
+      const per = period === 'week' ? 'week' : 'month';
+      const today = todayStr();
+      const curYm = curMonthStr();
+      const wkStartDt = new Date(today + 'T00:00:00');
+      wkStartDt.setDate(wkStartDt.getDate() - 6);
+      const wkStart = wkStartDt.getFullYear() + '-' + String(wkStartDt.getMonth() + 1).padStart(2, '0') + '-' + String(wkStartDt.getDate()).padStart(2, '0');
+      const inPeriod = d => {
+        const c = formatCleanDate(d);
+        if (!c) return false;
+        return per === 'week' ? (c >= wkStart && c <= today) : (c.slice(0, 7) === curYm);
+      };
+
+      const dLogs = (APP.dailyLogs || []).filter(l => l.StudentID === sid && inPeriod(l.Date));
+      const dailyPts = dLogs.reduce((s, r) => s + (Number(r.Points) || 0), 0);
+      const dailyDays = new Set(dLogs.map(r => formatCleanDate(r.Date))).size;
+
+      const compRows = (APP.competitions || []).filter(r => r.StudentID === sid && inPeriod(r.Date));
+      const compPts = compRows.reduce((s, r) => s + (Number(r.Points) || 0), 0);
+
+      const clubRows = (APP.clubPoints || []).filter(r => r.StudentID === sid && inPeriod(r.Date));
+      const clubPts = clubRows.reduce((s, r) => s + (Number(r.Points) || 0), 0);
+
+      const evalRows = (APP.evaluations || []).filter(r => r.StudentID === sid && inPeriod(r.Date));
+      const projRows = (APP.projects || []).filter(r => r.StudentID === sid && inPeriod(r.Date));
+      const acadPts = evalRows.reduce((s, r) => s + (Number(r.Points) || 0), 0) + projRows.reduce((s, r) => s + (Number(r.Points) || 0), 0);
+
+      const bonusPts = (APP.bonusLogs || []).filter(r => r.StudentID === sid && inPeriod(r.Date)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
+      const demeritPts = (APP.demeritLogs || []).filter(r => r.StudentID === sid && inPeriod(r.Date)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
+
+      // Quiz stats from live i-Quest sync
+      let quizPts = 0, quizCount = 0;
+      const qHist = APP.quizWeeklyHistory;
+      if (qHist && qHist.byWeek) {
+        Object.keys(qHist.byWeek).forEach(wkKey => {
+          const rows = qHist.byWeek[wkKey] || [];
+          rows.forEach(r => {
+            const rd = formatCleanDate(r.date || r.timestamp || '');
+            if (r.studentId === sid && (!rd || inPeriod(rd))) {
+              if (per === 'month' && rd && rd.slice(0, 7) !== curYm) return;
+              if (per === 'week' && rd && rd < wkStart) return;
+              quizPts += Number(r.score || r.points || 0);
+              quizCount += 1;
+            }
+          });
+        });
+      }
+      if (quizPts === 0 && per === 'month' && APP.quizMonthlyScores && APP.quizMonthlyScores[curYm]) {
+        quizPts = Number(APP.quizMonthlyScores[curYm][sid] || 0);
+      }
+
+      // Rank within same category
+      const sameCat = students.filter(s => s.category === student.category)
+        .map(s => ({ id: s.id, total: getStudentScores(s.id).daily + getStudentScores(s.id).comp + getStudentScores(s.id).club + getStudentScores(s.id).acad }))
+        .sort((a, b) => b.total - a.total);
+      const rank = Math.max(1, sameCat.findIndex(x => x.id === sid) + 1);
+
+      const borrowed = (APP.libraryBooks || []).filter(b => b.Status === 'Issued' && String(b.IssuedTo) === sid);
+      const overdueCount = borrowed.filter(b => { const d = getLibDueInfo(b.IssuedDate); return d && d.isOverdue; }).length;
+
+      const latestEval = (APP.evaluations || [])
+        .filter(e => e.StudentID === sid && (e.Remarks || e.Subject))
+        .sort((a, b) => formatCleanDate(b.Date).localeCompare(formatCleanDate(a.Date)))[0];
+      const latestRemark = latestEval ? String(latestEval.Remarks || '').trim() : '';
+
+      const overallTotal = dailyPts + compPts + clubPts + acadPts + bonusPts + quizPts - demeritPts;
+      let grade = 'B';
+      if (demeritPts === 0 && overallTotal >= (per === 'week' ? 35 : 120)) grade = 'A+';
+      else if (overallTotal >= (per === 'week' ? 22 : 80)) grade = 'A';
+      else if (overallTotal >= (per === 'week' ? 12 : 45)) grade = 'B+';
+      else if (demeritPts >= 15 || overallTotal < (per === 'week' ? 4 : 15)) grade = 'Needs Focus';
+
+      const periodLabel = per === 'week' ? `${wkStart} to ${today}` : curYm;
+      const periodTitle = per === 'week' ? 'Weekly' : 'Monthly';
+
+      return {
+        student, period: per, periodTitle, periodLabel,
+        dailyPts, dailyDays, quizPts, quizCount, compPts, clubPts, acadPts,
+        bonusPts, demeritPts, overallTotal, rank, catTotal: sameCat.length,
+        grade, borrowedCount: borrowed.length, overdueCount, latestRemark
+      };
+    }
+
+    function rcRoundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function renderProgressCardToCanvas(canvas, data) {
+      if (!canvas || !data) return;
+      const W = 1080, H = 1350;
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const inst = getInst();
+
+      // Background
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle outer card border
+      rcRoundRect(ctx, 28, 28, W - 56, H - 56, 36);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.stroke();
+
+      // Top Header Banner (Deep Teal Gradient)
+      ctx.save();
+      rcRoundRect(ctx, 28, 28, W - 56, 260, 36);
+      ctx.clip();
+      const hg = ctx.createLinearGradient(0, 28, W, 288);
+      hg.addColorStop(0, '#0a2e2f');
+      hg.addColorStop(0.55, '#0f3d3e');
+      hg.addColorStop(1, '#196264');
+      ctx.fillStyle = hg;
+      ctx.fillRect(28, 28, W - 56, 260);
+      // Decorative soft circles
+      ctx.fillStyle = 'rgba(212,175,55,0.12)';
+      ctx.beginPath(); ctx.arc(940, 80, 150, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(110, 260, 110, 0, Math.PI * 2); ctx.fill();
+      // Gold accent bar
+      ctx.fillStyle = '#d4af37';
+      ctx.fillRect(28, 276, W - 56, 12);
+      ctx.restore();
+
+      // Header text
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'bold 40px "Amiri", Georgia, serif';
+      ctx.fillText('إشاعة السنة', W / 2, 106);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 36px system-ui, -apple-system, sans-serif';
+      ctx.fillText((inst.fullName || 'Isha-athussunna Dawa Dars').toUpperCase(), W / 2, 160);
+
+      ctx.fillStyle = '#99f6e4';
+      ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+      ctx.fillText(inst.place || 'Puthuppadam • Ayikkarappadi', W / 2, 198);
+
+      // Report Pill
+      rcRoundRect(ctx, W / 2 - 220, 218, 440, 42, 21);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 18px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`${data.periodTitle.toUpperCase()} PROGRESS REPORT  •  ${data.periodLabel}`, W / 2, 245);
+
+      // Student Profile Card
+      rcRoundRect(ctx, 68, 326, W - 136, 156, 24);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.stroke();
+
+      // Initials Avatar
+      const initials = data.student.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
+      ctx.fillStyle = '#0f3d3e';
+      ctx.beginPath(); ctx.arc(148, 404, 50, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = '#d4af37'; ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 36px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(initials, 148, 417);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 34px system-ui, -apple-system, sans-serif';
+      ctx.fillText(data.student.name.slice(0, 26), 224, 386);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`${data.student.id}  •  ${data.student.batch}  •  ${data.student.category}`, 224, 422);
+      ctx.fillStyle = '#0f766e';
+      ctx.font = '700 20px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`Team: ${data.student.team}`, 224, 454);
+
+      // Grade Badge
+      const gColor = data.grade === 'A+' ? '#059669' : data.grade === 'A' ? '#0f766e' : data.grade === 'B+' ? '#d97706' : data.grade === 'B' ? '#475569' : '#dc2626';
+      rcRoundRect(ctx, W - 268, 356, 168, 96, 20);
+      ctx.fillStyle = gColor;
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.font = '700 15px system-ui, -apple-system, sans-serif';
+      ctx.fillText('STANDING', W - 184, 382);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = data.grade.length > 3 ? '800 24px system-ui, -apple-system, sans-serif' : '900 42px system-ui, -apple-system, sans-serif';
+      ctx.fillText(data.grade, W - 184, data.grade.length > 3 ? 426 : 434);
+
+      // 6 KPI Cards (2 cols x 3 rows)
+      const kpis = [
+        { label: 'DAILY ROUTINE', val: `${data.dailyPts} pts`, sub: `${data.dailyDays} active days logged`, bg: '#ecfdf5', accent: '#059669' },
+        { label: 'i-QUEST QUIZ', val: `${data.quizPts} pts`, sub: data.quizCount ? `${data.quizCount} quizzes attended` : 'Live synced score', bg: '#fffbeb', accent: '#d97706' },
+        { label: 'COMPETITIONS', val: `${data.compPts} pts`, sub: 'Individual & stage events', bg: '#fef3c7', accent: '#b45309' },
+        { label: 'CLUB PERFORMANCE', val: `${data.clubPts} pts`, sub: 'Active club contributions', bg: '#eef2ff', accent: '#4f46e5' },
+        { label: 'ACADEMIC & PROJECTS', val: `${data.acadPts} pts`, sub: 'Ustad desk evaluations', bg: '#f0fdfa', accent: '#0f766e' },
+        { label: 'BONUS / DEMERIT', val: `+${data.bonusPts} / -${data.demeritPts}`, sub: data.demeritPts === 0 ? 'Clean discipline record ✨' : 'Active demerit points', bg: data.demeritPts > 0 ? '#fef2f2' : '#f0fdf4', accent: data.demeritPts > 0 ? '#dc2626' : '#16a34a' }
+      ];
+      const cardW = 456, cardH = 136, gapX = 32, gapY = 24, startX = 68, startY = 514;
+      kpis.forEach((k, idx) => {
+        const col = idx % 2, row = Math.floor(idx / 2);
+        const x = startX + col * (cardW + gapX);
+        const y = startY + row * (cardH + gapY);
+        rcRoundRect(ctx, x, y, cardW, cardH, 20);
+        ctx.fillStyle = k.bg;
+        ctx.fill();
+        // Left accent strip
+        rcRoundRect(ctx, x, y, 10, cardH, 5);
+        ctx.fillStyle = k.accent;
+        ctx.fill();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = k.accent;
+        ctx.font = '800 17px system-ui, -apple-system, sans-serif';
+        ctx.fillText(k.label, x + 28, y + 36);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 42px system-ui, -apple-system, sans-serif';
+        ctx.fillText(k.val, x + 28, y + 86);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 18px system-ui, -apple-system, sans-serif';
+        ctx.fillText(k.sub, x + 28, y + 116);
+      });
+
+      // Performance Snapshot Bars
+      const barTop = 994;
+      rcRoundRect(ctx, 68, barTop, W - 136, 152, 22);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = '#e2e8f0'; ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#0f3d3e';
+      ctx.font = '800 20px system-ui, -apple-system, sans-serif';
+      ctx.fillText('PERFORMANCE HIGHLIGHTS', 98, barTop + 36);
+
+      const totalPos = Math.max(1, data.dailyPts + data.quizPts + data.compPts + data.clubPts + data.acadPts + data.bonusPts);
+      const bars = [
+        { name: 'Daily', pts: data.dailyPts, col: '#059669' },
+        { name: 'Quiz', pts: data.quizPts, col: '#d97706' },
+        { name: 'Comp', pts: data.compPts, col: '#b45309' },
+        { name: 'Club', pts: data.clubPts, col: '#4f46e5' },
+        { name: 'Acad', pts: data.acadPts, col: '#0f766e' }
+      ];
+      bars.forEach((b, i) => {
+        const bx = 98 + i * 180;
+        const bw = 156;
+        ctx.fillStyle = '#475569';
+        ctx.font = '700 17px system-ui, -apple-system, sans-serif';
+        ctx.fillText(`${b.name} (${b.pts})`, bx, barTop + 76);
+        rcRoundRect(ctx, bx, barTop + 90, bw, 18, 9);
+        ctx.fillStyle = '#e2e8f0'; ctx.fill();
+        const fillW = b.pts > 0 ? Math.max(14, Math.round((b.pts / totalPos) * bw)) : 0;
+        if (fillW > 0) {
+          rcRoundRect(ctx, bx, barTop + 90, fillW, 18, 9);
+          ctx.fillStyle = b.col; ctx.fill();
+        }
+      });
+
+      // Summary Row (Rank + Library + Remark)
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 18px system-ui, -apple-system, sans-serif';
+      const libText = data.borrowedCount > 0 ? `📚 ${data.borrowedCount} book(s) borrowed${data.overdueCount ? ` (${data.overdueCount} overdue)` : ''}` : '📚 Library: Clear';
+      ctx.fillText(`🏆 Category Rank: #${data.rank} of ${data.catTotal}   •   ${libText}`, 98, barTop + 134);
+
+      // Ustad Remark Box
+      const remTop = 1166;
+      rcRoundRect(ctx, 68, remTop, W - 136, 78, 18);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = '#fde68a'; ctx.stroke();
+      ctx.fillStyle = '#92400e';
+      ctx.font = '700 18px system-ui, -apple-system, sans-serif';
+      const remText = data.latestRemark ? `👨‍🏫 Ustad Remark: "${data.latestRemark.slice(0, 68)}"` : `✨ Keep up the consistent effort in Daily Routine, Reading & Quiz!`;
+      ctx.fillText(remText, 96, remTop + 46);
+
+      // Footer
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 18px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`Generated via ${inst.portalName || 'i-Con'} Smart Campus Portal  •  ${todayStr()}`, W / 2, 1290);
+    }
+
+    function openReportCardModal(sid, period) {
+      window._rcStudentId = sid;
+      window._rcPeriod = period || 'month';
+      const modal = document.getElementById('report-card-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      switchModalReportPeriod(window._rcPeriod);
+    }
+    function closeReportCardModal() {
+      const modal = document.getElementById('report-card-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+    function switchModalReportPeriod(period) {
+      window._rcPeriod = period;
+      const bm = document.getElementById('rc-btn-month');
+      const bw = document.getElementById('rc-btn-week');
+      if (bm && bw) {
+        bm.className = period === 'month' ? 'px-3 py-1 rounded-md bg-brand text-white' : 'px-3 py-1 rounded-md text-slate-600';
+        bw.className = period === 'week' ? 'px-3 py-1 rounded-md bg-brand text-white' : 'px-3 py-1 rounded-md text-slate-600';
+      }
+      const data = computeStudentReportData(window._rcStudentId, period);
+      const canvas = document.getElementById('rc-preview-canvas');
+      if (data && canvas) {
+        renderProgressCardToCanvas(canvas, data);
+        const sub = document.getElementById('rc-modal-sub');
+        if (sub) sub.textContent = `${data.student.name} • ${data.periodTitle} (${data.periodLabel})`;
+      }
+    }
+    function downloadProgressCardPNG(sid, period) {
+      const data = computeStudentReportData(sid, period);
+      if (!data) return;
+      const canvas = document.createElement('canvas');
+      renderProgressCardToCanvas(canvas, data);
+      const a = document.createElement('a');
+      const safeName = data.student.name.replace(/[^a-zA-Z0-9]+/g, '_');
+      a.download = `${data.student.id}_${safeName}_${data.periodTitle}_Report.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+    async function shareProgressCardPNG(sid, period) {
+      const data = computeStudentReportData(sid, period);
+      if (!data) return;
+      const canvas = document.createElement('canvas');
+      renderProgressCardToCanvas(canvas, data);
+      canvas.toBlob(async blob => {
+        if (!blob) return downloadProgressCardPNG(sid, period);
+        const safeName = data.student.name.replace(/[^a-zA-Z0-9]+/g, '_');
+        const file = new File([blob], `${data.student.id}_${safeName}_${data.periodTitle}_Report.png`, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              title: `${data.student.name} — ${data.periodTitle} Progress Report`,
+              text: `${getInst().fullName} (${data.periodTitle} Report Card)`,
+              files: [file]
+            });
+            return;
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+          }
+        }
+        // Fallback: download PNG cleanly
+        downloadProgressCardPNG(sid, period);
+        alert('Report Card PNG downloaded! You can now attach it directly in WhatsApp.');
+      }, 'image/png');
+    }
   </script>
 </body>
 </html>
