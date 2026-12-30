@@ -335,7 +335,7 @@
             <select id="cl-student" required class="text-xs border border-slate-200 rounded-lg px-3 py-2 outline-none"></select>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
-            <input type="number" id="cl-points" required placeholder="Points (e.g. 5 or -2)" class="text-xs border border-slate-200 rounded-lg px-3 py-2 outline-none" />
+            <input type="number" id="cl-points" required max="10" placeholder="Points (max 10, e.g. 5 or -2)" class="text-xs border border-slate-200 rounded-lg px-3 py-2 outline-none" />
             <input type="text" id="cl-remark" placeholder="Performance / Reason" class="text-xs border border-slate-200 rounded-lg px-3 py-2 outline-none" />
           </div>
           <button type="submit" class="w-full bg-indigo-600 text-white text-xs font-bold py-2.5 rounded-lg hover:bg-indigo-700">Award / Deduct Club Points</button>
@@ -1169,6 +1169,64 @@
           <button type="submit" class="bg-red-600 text-white font-bold py-2 rounded-lg">Add Fine</button>
         </form>
         <div id="of-list" class="space-y-1.5 text-xs max-h-80 overflow-y-auto"></div>
+      </div>
+
+      <!-- STUDENT PROGRAM FUND SPLIT MANAGER (USTAD ONLY - HIDDEN FROM STUDENTS) -->
+      <div class="bg-white rounded-2xl p-4 border-2 border-emerald-200 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-emerald-900 text-sm">💸 Student Fund Split Manager (Ustad Only)</h3>
+            <p class="text-[11px] text-slate-500">Split program funds equally among a batch, all students, or custom selection (e.g., ₹3,000 ÷ 30 = ₹100 each). Hidden from students.</p>
+          </div>
+          <div id="sf-summary-badges" class="flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
+        </div>
+        <form onsubmit="submitStudentFundSplit(event)" class="bg-emerald-50/60 border border-emerald-200 p-3 rounded-xl space-y-2.5 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <input type="text" id="sf-program" required placeholder="Program / Source (e.g. Mawlid)" class="sm:col-span-2 bg-white border border-slate-200 rounded-lg px-2.5 py-2 font-semibold" />
+            <input type="number" id="sf-total" required min="1" step="any" oninput="updateStudentFundPreview()" placeholder="Total Amount (₹)" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2 font-bold" />
+            <input type="date" id="sf-date" required class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select id="sf-batch" onchange="onStudentFundBatchChange()" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2 font-bold">
+              <option value="ALL">All Students</option>
+              <option value="Batch A">Batch A</option>
+              <option value="Batch B">Batch B</option>
+              <option value="Batch C">Batch C</option>
+              <option value="Batch D">Batch D</option>
+              <option value="Batch E">Batch E</option>
+              <option value="Batch F">Batch F</option>
+              <option value="Batch G">Batch G</option>
+              <option value="CUSTOM">Custom Selection (Pick Students)</option>
+            </select>
+            <input type="text" id="sf-note" placeholder="Category / Note (optional)" class="bg-white border border-slate-200 rounded-lg px-2.5 py-2" />
+            <button type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2 rounded-lg">💾 Split &amp; Save Fund</button>
+          </div>
+          <div id="sf-custom-wrap" class="hidden bg-white border border-slate-200 rounded-lg p-2.5 space-y-2">
+            <div class="flex items-center justify-between text-[10px] font-bold text-slate-500">
+              <span>Select Students:</span>
+              <span class="flex gap-2">
+                <button type="button" onclick="toggleAllFundCheckboxes(true)" class="text-emerald-700 underline">Select All</button>
+                <button type="button" onclick="toggleAllFundCheckboxes(false)" class="text-slate-500 underline">Clear</button>
+              </span>
+            </div>
+            <div id="sf-custom-list" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-40 overflow-y-auto text-[11px]"></div>
+          </div>
+          <div id="sf-live-preview" class="text-[11px] font-bold text-emerald-900 bg-white/90 border border-emerald-200 rounded-lg px-3 py-1.5">Enter amount &amp; choose batch to preview split.</div>
+        </form>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="font-extrabold text-slate-800 text-xs">📊 Per-Student Fund Balance</h4>
+              <input type="text" id="sf-search" oninput="renderStudentFundsManager()" placeholder="Search student/batch..." class="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[10px] w-36" />
+            </div>
+            <div id="sf-student-totals" class="space-y-1 text-xs max-h-60 overflow-y-auto"></div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+            <h4 class="font-extrabold text-slate-800 text-xs">🧾 Program Fund Entries (History)</h4>
+            <div id="sf-entries-list" class="space-y-1.5 text-xs max-h-60 overflow-y-auto"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -2557,13 +2615,18 @@
       e.preventDefault();
       const st = APP.user.data;
       const myClub = APP.config.clubs.find(c => c.leaderId === st.id);
+      const ptsVal = Number(document.getElementById('cl-points').value);
+      if (isNaN(ptsVal) || ptsVal > 10) {
+        alert('ഒരു വിദ്യാർത്ഥിക്ക് പരമാവധി 10 പോയിന്റ് മാത്രമേ നൽകാൻ കഴിയൂ (Max 10 points per student).');
+        return;
+      }
       const row = {
         ID: 'CL_' + Date.now(),
         ClubID: myClub.id,
         EventName: document.getElementById('cl-event').value,
         Date: todayStr(),
         StudentID: document.getElementById('cl-student').value,
-        Points: Number(document.getElementById('cl-points').value),
+        Points: ptsVal,
         Remarks: document.getElementById('cl-remark').value,
         LeaderID: st.id
       };
@@ -5181,6 +5244,7 @@
     }
 
     function renderUstadFines() {
+      if (typeof renderStudentFundsManager === 'function') renderStudentFundsManager();
       const fs = getFineSettings();
       const setV = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
       setV('fs-amount', fs.amount); setV('fs-grace', fs.grace); setV('fs-start', fs.startDate);
@@ -5861,10 +5925,16 @@
       const el = document.getElementById('st-club-reminder-banner');
       if (!el || !APP.user || APP.user.role !== 'student') return;
       const st = APP.user.data;
-      const myClubs = (APP.config.clubs || []).filter(c =>
-        c.leaderId === st.id &&
-        String(c.name || '').trim().toLowerCase() !== 'finance club'
-      );
+      const myClubs = (APP.config.clubs || []).filter(c => {
+        const cn = String(c.name || '').trim().toLowerCase();
+        const cid = String(c.id || '').trim().toUpperCase();
+        return c.leaderId === st.id &&
+          cn !== 'finance club' &&
+          cn !== 'santwanam' &&
+          cn !== 'santhwanam' &&
+          cid !== 'C04' &&
+          cid !== 'C10';
+      });
       if (!myClubs.length) {
         el.className = 'hidden';
         el.innerHTML = '';
@@ -7475,6 +7545,161 @@ Highlight one strength and one specific area to improve. If any exam or quiz is 
         downloadProgressCardPNG(sid, period);
         alert('Report Card PNG downloaded! You can now attach it directly in WhatsApp.');
       }, 'image/png');
+    }
+  </script>
+
+  <script>
+    // =========================================================================
+    // USTAD-ONLY STUDENT FUND SPLIT MANAGER (Synced via APP.config.studentFunds)
+    // =========================================================================
+    function getStudentFundsList() {
+      if (!APP.config) return [];
+      if (!Array.isArray(APP.config.studentFunds)) APP.config.studentFunds = [];
+      return APP.config.studentFunds;
+    }
+    function getSelectedFundStudents() {
+      const mode = document.getElementById('sf-batch')?.value || 'ALL';
+      const students = (APP.config && APP.config.students) || [];
+      if (mode === 'ALL') return students;
+      if (mode === 'CUSTOM') {
+        const checked = new Set(Array.from(document.querySelectorAll('.sf-st-cb:checked')).map(cb => cb.value));
+        return students.filter(s => checked.has(s.id));
+      }
+      return students.filter(s => String(s.batch || '') === mode);
+    }
+    function populateFundCustomCheckboxes() {
+      const box = document.getElementById('sf-custom-list');
+      if (!box) return;
+      const students = (APP.config && APP.config.students) || [];
+      const prev = new Set(Array.from(document.querySelectorAll('.sf-st-cb:checked')).map(cb => cb.value));
+      box.innerHTML = students.map(s => `
+        <label class="flex items-center gap-1.5 p-1 rounded hover:bg-slate-100 cursor-pointer">
+          <input type="checkbox" class="sf-st-cb accent-emerald-700" value="${s.id}" ${prev.has(s.id) ? 'checked' : ''} onchange="updateStudentFundPreview()" />
+          <span class="truncate"><b>${s.id}</b> ${libEsc(s.name)} <span class="text-slate-400">(${s.batch})</span></span>
+        </label>`).join('');
+    }
+    function toggleAllFundCheckboxes(state) {
+      document.querySelectorAll('.sf-st-cb').forEach(cb => { cb.checked = state; });
+      updateStudentFundPreview();
+    }
+    function onStudentFundBatchChange() {
+      const mode = document.getElementById('sf-batch')?.value || 'ALL';
+      const wrap = document.getElementById('sf-custom-wrap');
+      if (wrap) wrap.classList.toggle('hidden', mode !== 'CUSTOM');
+      if (mode === 'CUSTOM') populateFundCustomCheckboxes();
+      updateStudentFundPreview();
+    }
+    function updateStudentFundPreview() {
+      const el = document.getElementById('sf-live-preview');
+      if (!el) return;
+      const total = Number(document.getElementById('sf-total')?.value) || 0;
+      const targets = getSelectedFundStudents();
+      if (!targets.length) {
+        el.textContent = 'Select at least 1 student to calculate split.';
+        return;
+      }
+      if (total <= 0) {
+        el.textContent = `Selected: ${targets.length} student(s) — enter Total Amount (₹) to preview split.`;
+        return;
+      }
+      const perHead = Math.round((total / targets.length) * 100) / 100;
+      el.innerHTML = `💡 <b>${targets.length}</b> students × <b>₹${perHead.toFixed(2)}</b> each = <b>₹${total.toFixed(2)}</b>`;
+    }
+    function submitStudentFundSplit(e) {
+      e.preventDefault();
+      if (!APP.user || APP.user.role !== 'ustad') return;
+      const program = (document.getElementById('sf-program')?.value || '').trim();
+      const total = Number(document.getElementById('sf-total')?.value) || 0;
+      const date = document.getElementById('sf-date')?.value || todayStr();
+      const batch = document.getElementById('sf-batch')?.value || 'ALL';
+      const note = (document.getElementById('sf-note')?.value || '').trim();
+      const targets = getSelectedFundStudents();
+      if (!program || total <= 0 || !targets.length) {
+        return alert('Please enter a program name, valid amount, and select at least 1 student.');
+      }
+      const perStudent = Math.round((total / targets.length) * 100) / 100;
+      const entry = {
+        id: 'SF_' + Date.now(),
+        program,
+        total,
+        perStudent,
+        date,
+        batch,
+        note,
+        studentIds: targets.map(s => s.id),
+        addedBy: APP.user.data.name || 'Ustad'
+      };
+      getStudentFundsList().push(entry);
+      persistLocal();
+      apiCall({ action: 'syncConfig', config: APP.config });
+      e.target.reset();
+      const dateEl = document.getElementById('sf-date');
+      if (dateEl) dateEl.value = todayStr();
+      document.getElementById('sf-custom-wrap')?.classList.add('hidden');
+      updateStudentFundPreview();
+      renderStudentFundsManager();
+      alert(`Fund saved! ₹${total.toFixed(2)} split across ${targets.length} students (₹${perStudent.toFixed(2)} each).`);
+    }
+    function deleteStudentFundEntry(id) {
+      if (!confirm('Delete this program fund entry?')) return;
+      APP.config.studentFunds = getStudentFundsList().filter(x => x.id !== id);
+      persistLocal();
+      apiCall({ action: 'syncConfig', config: APP.config });
+      renderStudentFundsManager();
+    }
+    function renderStudentFundsManager() {
+      const dateEl = document.getElementById('sf-date');
+      if (dateEl && !dateEl.value) dateEl.value = todayStr();
+      const badgesEl = document.getElementById('sf-summary-badges');
+      const stTotalsEl = document.getElementById('sf-student-totals');
+      const entriesEl = document.getElementById('sf-entries-list');
+      if (!stTotalsEl || !entriesEl) return;
+
+      const entries = getStudentFundsList();
+      const grandTotal = entries.reduce((s, x) => s + (Number(x.total) || 0), 0);
+      const batchMap = {};
+      const stMap = {};
+      entries.forEach(en => {
+        const bKey = en.batch || 'ALL';
+        batchMap[bKey] = (batchMap[bKey] || 0) + (Number(en.total) || 0);
+        const ids = Array.isArray(en.studentIds) ? en.studentIds : [];
+        const each = Number(en.perStudent) || (ids.length ? (Number(en.total) || 0) / ids.length : 0);
+        ids.forEach(sid => {
+          stMap[sid] = (stMap[sid] || 0) + each;
+        });
+      });
+
+      if (badgesEl) {
+        badgesEl.innerHTML = `
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900">Total: ₹${grandTotal.toFixed(2)}</span>
+          ${Object.keys(batchMap).map(k => `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${libEsc(k)}: ₹${batchMap[k].toFixed(0)}</span>`).join('')}`;
+      }
+
+      const q = (document.getElementById('sf-search')?.value || '').toLowerCase().trim();
+      const students = ((APP.config && APP.config.students) || [])
+        .filter(s => !q || `${s.id} ${s.name} ${s.batch}`.toLowerCase().includes(q))
+        .map(s => ({ ...s, fund: Math.round((stMap[s.id] || 0) * 100) / 100 }))
+        .sort((a, b) => b.fund - a.fund);
+
+      stTotalsEl.innerHTML = students.length ? students.map(s => `
+        <div class="flex items-center justify-between bg-white border border-slate-100 rounded-lg px-2.5 py-1.5">
+          <div class="min-w-0">
+            <span class="font-bold text-slate-800">${libEsc(s.name)}</span>
+            <span class="text-[10px] text-slate-400 ml-1">${s.id} • ${libEsc(s.batch)}</span>
+          </div>
+          <span class="font-black ${s.fund > 0 ? 'text-emerald-700' : 'text-slate-400'}">₹${s.fund.toFixed(2)}</span>
+        </div>`).join('') : `<p class="text-slate-400">No matching students.</p>`;
+
+      entriesEl.innerHTML = entries.length ? entries.slice().reverse().map(en => `
+        <div class="bg-white border border-slate-200 rounded-lg p-2.5 flex items-start justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="font-bold text-slate-800">${libEsc(en.program)} <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 text-[10px] font-bold">${libEsc(en.batch)}</span></div>
+            <div class="text-[10px] text-slate-500 mt-0.5">${en.date} • ${(en.studentIds || []).length} students × <b>₹${Number(en.perStudent || 0).toFixed(2)}</b> = <b class="text-emerald-700">₹${Number(en.total || 0).toFixed(2)}</b>${en.note ? ' • ' + libEsc(en.note) : ''}</div>
+          </div>
+          <button type="button" onclick="deleteStudentFundEntry('${en.id}')" class="px-2 py-1 bg-red-50 text-red-600 rounded text-[10px] font-bold shrink-0">Del</button>
+        </div>`).join('') : `<p class="text-slate-400 py-2">No program fund entries added yet.</p>`;
+
+      updateStudentFundPreview();
     }
   </script>
 </body>
