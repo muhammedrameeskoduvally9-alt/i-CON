@@ -2277,20 +2277,33 @@
     function calculate6MonthlyAwards(month) {
       const curMonth = month || curMonthStr();
       const quizMonthMap = (APP.quizMonthlyScores && APP.quizMonthlyScores[curMonth]) || {};
+      const qSync = (typeof normalizeQuestSync === 'function') ? normalizeQuestSync(APP.questSync) : null;
+      const qExamResults = (qSync && Array.isArray(qSync.examResults)) ? qSync.examResults : [];
+
+      const clubSumOf = (sid, ids) => APP.clubPoints
+        .filter(c => c.StudentID === sid && formatCleanDate(c.Date).startsWith(curMonth) && ids.includes(String(c.ClubID || '').trim()))
+        .reduce((s, r) => s + (Number(r.Points) || 0), 0);
+
       const stats = APP.config.students.map(st => {
         const logs = APP.dailyLogs.filter(l => l.StudentID === st.id && formatCleanDate(l.Date).startsWith(curMonth));
-        let spiritual = 0, scholar = 0, reader = 0, consistency = 0, dailyPts = 0;
+        let spiritualRaw = 0, scholarRaw = 0, readerRaw = 0, consistencyRaw = 0, dailyPts = 0;
         const habitKeys = ["tahajjud", "duha", "asmaulBadr", "asmaulHusna", "waqia", "newspaper", "witr", "haddad", "diary"];
         logs.forEach(l => {
           dailyPts += Number(l.Points) || 0;
           let d = {};
           try { d = JSON.parse(l.DetailsJSON || '{}'); } catch(e) {}
-          spiritual += (Number(d.quran) || 0) + Math.floor(Math.min(2500, Number(d.swalath) || 0) / 15);
-          scholar += (Number(d.muthalaa) || 0) + (Number(d.wordStudy) || 0);
-          reader += (Number(d.reading) || 0);
-          habitKeys.forEach(k => { if (d[k]) consistency += 1; });
+          // Existing daily cap on Swalath only (max 2500/day)
+          spiritualRaw += (Number(d.quran) || 0) + Math.floor(Math.min(2500, Number(d.swalath) || 0) / 15);
+          scholarRaw += (Number(d.muthalaa) || 0) + (Number(d.wordStudy) || 0);
+          readerRaw += (Number(d.reading) || 0);
+          habitKeys.forEach(k => { if (d[k]) consistencyRaw += 1; });
         });
-        const evalPts = APP.evaluations.filter(e => e.StudentID === st.id && formatCleanDate(e.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
+
+        const evalRows = APP.evaluations.filter(e => e.StudentID === st.id && formatCleanDate(e.Date).startsWith(curMonth));
+        const evalPts = Math.max(0, evalRows.reduce((s, r) => s + (Number(r.Points) || 0), 0));
+        const noteEvalPts = Math.max(0, evalRows.filter(e => /note|book|sabq|class|lesson/i.test(`${e.Type || ''} ${e.Category || ''} ${e.Remarks || ''} ${e.Subject || ''}`)).reduce((s, r) => s + (Number(r.Points) || 0), 0));
+        const effectiveNotePts = noteEvalPts > 0 ? noteEvalPts : evalPts;
+
         const projPts = APP.projects.reduce((s, p) => {
           if (!formatCleanDate(p.DueDate).startsWith(curMonth)) return s;
           let done = [];
@@ -2302,32 +2315,108 @@
           if (r.publishedDate && !formatCleanDate(r.publishedDate).startsWith(curMonth)) return s;
           return s + ((Number(r.marks[st.id]) || 0) / (Number(r.maxMarks) || 100)) * 100;
         }, 0);
+
+        // i-Quest Special Exams (Risala Quiz & Book Test) for current month
+        const myQuestExams = qExamResults.filter(r => {
+          if (String(r.studentId || '').toUpperCase() !== st.id) return false;
+          const dStr = formatCleanDate(r.dateStr || r.date || r.submittedAt || '');
+          return !dStr || dStr.startsWith(curMonth);
+        });
+        const specialExamPts = myQuestExams
+          .filter(r => /risala|book|read|story|novel|kitab/i.test(`${r.category || ''} ${r.topic || ''} ${r.testId || ''}`))
+          .reduce((s, r) => s + ((Number(r.score) || 0) / Math.max(1, Number(r.maxMarks) || 10)) * 100, 0);
+        const allQuestExamPts = myQuestExams
+          .reduce((s, r) => s + ((Number(r.score) || 0) / Math.max(1, Number(r.maxMarks) || 10)) * 100, 0);
+
+        const bookReviewPts = (APP.books || [])
+          .filter(b => b.StudentID === st.id && formatCleanDate(b.Date || b.AddedDate || '').startsWith(curMonth) && String(b.Status || '').toLowerCase() !== 'rejected')
+          .reduce((s, b) => s + Math.max(1, Number(b.Points || b.Bonus || b.Score || 1)), 0);
+
         const acadPts = Math.max(0, evalPts + projPts + examPts);
         const quizPts = Number(quizMonthMap[st.id]) || 0;
-        const clubPts = APP.clubPoints.filter(c => c.StudentID === st.id && formatCleanDate(c.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
-        const compPts = APP.competitions.filter(c => c.StudentID === st.id && formatCleanDate(c.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
-        const bonusPts = (APP.bonusLogs || []).filter(b => b.StudentID === st.id && formatCleanDate(b.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
+        const quizPlusExamsPts = quizPts + allQuestExamPts;
+        const clubPts = Math.max(0, APP.clubPoints.filter(c => c.StudentID === st.id && formatCleanDate(c.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0));
+        const clubSpiritual = Math.max(0, clubSumOf(st.id, ['C01']));
+        const clubReading = Math.max(0, clubSumOf(st.id, ['C06', 'C07', 'C09']));
+        const clubScholar = Math.max(0, clubSumOf(st.id, ['C02', 'C08']));
+        const clubCleaning = Math.max(0, clubSumOf(st.id, ['C03']));
+        const clubService = Math.max(0, clubSumOf(st.id, ['C03', 'C04']));
+        const compPts = Math.max(0, APP.competitions.filter(c => c.StudentID === st.id && formatCleanDate(c.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0));
+        const bonusPts = Math.max(0, (APP.bonusLogs || []).filter(b => b.StudentID === st.id && formatCleanDate(b.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0));
         const demeritPts = (APP.demeritLogs || []).filter(dm => dm.StudentID === st.id && formatCleanDate(dm.Date).startsWith(curMonth)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
+        const cleanScore = Math.max(0, 100 - (demeritPts * 4)); // 0 demerit = 100%, 25+ demerit = 0%
         const grandTotal = getMonthGrandTotal(st.id, curMonth) + quizPts + bonusPts;
-        return { student: st, spiritual, scholar, reader, consistency, conduct: evalPts, dailyPts, acadPts, quizPts, clubPts: Math.max(0, clubPts), compPts: Math.max(0, compPts), bonusPts: Math.max(0, bonusPts), demeritPts, grandTotal };
+
+        return {
+          student: st,
+          spiritualRaw, scholarRaw, readerRaw, consistencyRaw,
+          evalPts, effectiveNotePts, projExamPts: Math.max(0, projPts + examPts),
+          specialExamPts, allQuestExamPts, bookReviewPts,
+          dailyPts, acadPts, quizPts, quizPlusExamsPts,
+          clubPts, clubSpiritual, clubReading, clubScholar, clubCleaning, clubService,
+          compPts, bonusPts, demeritPts, cleanScore, grandTotal
+        };
       });
 
-      const maxDaily = Math.max(0, ...stats.map(s => s.dailyPts));
-      const maxAcad = Math.max(0, ...stats.map(s => s.acadPts));
-      const maxQuiz = Math.max(0, ...stats.map(s => s.quizPts));
-      const maxClub = Math.max(0, ...stats.map(s => s.clubPts));
-      const maxComp = Math.max(0, ...stats.map(s => s.compPts));
-      const maxBonus = Math.max(0, ...stats.map(s => s.bonusPts));
+      const maxOf = key => Math.max(0, ...stats.map(s => s[key] || 0));
+      const mx = {
+        spiritualRaw: maxOf('spiritualRaw'),
+        clubSpiritual: maxOf('clubSpiritual'),
+        evalPts: maxOf('evalPts'),
+        effectiveNotePts: maxOf('effectiveNotePts'),
+        readerRaw: maxOf('readerRaw'),
+        specialExamPts: maxOf('specialExamPts'),
+        clubReading: maxOf('clubReading'),
+        bookReviewPts: maxOf('bookReviewPts'),
+        quizPts: maxOf('quizPts'),
+        quizPlusExamsPts: maxOf('quizPlusExamsPts'),
+        projExamPts: maxOf('projExamPts'),
+        scholarRaw: maxOf('scholarRaw'),
+        clubScholar: maxOf('clubScholar'),
+        consistencyRaw: maxOf('consistencyRaw'),
+        clubCleaning: maxOf('clubCleaning'),
+        clubService: maxOf('clubService'),
+        dailyPts: maxOf('dailyPts'),
+        acadPts: maxOf('acadPts'),
+        clubPts: maxOf('clubPts'),
+        compPts: maxOf('compPts'),
+        bonusPts: maxOf('bonusPts')
+      };
+
+      // Auto-reweight helper: skips components with no activity this month (max === 0)
+      const calcWeighted = (s, parts) => {
+        let wSum = 0, scoreSum = 0;
+        parts.forEach(([key, weight, isFixedPct]) => {
+          if (isFixedPct) {
+            wSum += weight;
+            scoreSum += (s[key] || 0) * weight;
+          } else if (mx[key] > 0) {
+            wSum += weight;
+            scoreSum += ((s[key] || 0) / mx[key]) * 100 * weight;
+          }
+        });
+        return wSum > 0 ? Math.round((scoreSum / wSum) * 10) / 10 : 0;
+      };
 
       stats.forEach(s => {
-        const dPct = maxDaily > 0 ? (s.dailyPts / maxDaily) * 100 : 0;
-        const aPct = maxAcad > 0 ? (s.acadPts / maxAcad) * 100 : 0;
-        const qPct = maxQuiz > 0 ? (s.quizPts / maxQuiz) * 100 : 0;
-        const clPct = maxClub > 0 ? (s.clubPts / maxClub) * 100 : 0;
-        const cpPct = maxComp > 0 ? (s.compPts / maxComp) * 100 : 0;
-        const bPct = maxBonus > 0 ? (s.bonusPts / maxBonus) * 100 : 0;
-        const weighted = (dPct * 0.25) + (aPct * 0.20) + (qPct * 0.15) + (clPct * 0.15) + (cpPct * 0.15) + (bPct * 0.10);
-        s.allRoundScore = Math.max(0, Math.round((weighted - (s.demeritPts * 0.5)) * 10) / 10);
+        // 1. Spiritual Star: Spiritual Club C01 (40%) + Quran & Swalath (40%) + Ustad Eval (20%)
+        s.spiritualPct = calcWeighted(s, [['clubSpiritual', 0.40], ['spiritualRaw', 0.40], ['evalPts', 0.20]]);
+
+        // 2. Star Reader: Extra Reading (30%) + i-Quest Book/Risala (25%) + Library/Writers/Magazine C06/C07/C09 (25%) + Book Review (10%) + Daily Quiz (10%)
+        s.readerPct = calcWeighted(s, [['readerRaw', 0.30], ['specialExamPts', 0.25], ['clubReading', 0.25], ['bookReviewPts', 0.10], ['quizPts', 0.10]]);
+
+        // 3. Scholar of the Month: Ustad Exams & Proj (35%) + i-Quest Daily+Risala+Book (25%) + Muthala'a & Word Study (20%) + Language C08 & Samajam C02 (20%)
+        s.scholarPct = calcWeighted(s, [['projExamPts', 0.35], ['quizPlusExamsPts', 0.25], ['scholarRaw', 0.20], ['clubScholar', 0.20]]);
+
+        // 4. Consistency Champion: 9 Daily Habits (45%) + Note Completion/Eval (25%) + Cleaning C03 (15%) + Clean Record (15%)
+        s.consistencyPct = calcWeighted(s, [['consistencyRaw', 0.45], ['effectiveNotePts', 0.25], ['clubCleaning', 0.15], ['cleanScore', 0.15, true]]);
+
+        // 5. Best Conduct: Ustad Eval (55%) + Santwanam C04 & Cleaning C03 (25%) + Clean Record (20%)
+        s.conductPct = calcWeighted(s, [['evalPts', 0.55], ['clubService', 0.25], ['cleanScore', 0.20, true]]);
+
+        // 6. Best Student of the Month: Daily 20% + Acad/Exams 20% + i-Quest 15% + All Clubs 15% + Comp 15% + Bonus 15% - Demerit
+        const baseAllRound = calcWeighted(s, [['dailyPts', 0.20], ['acadPts', 0.20], ['quizPlusExamsPts', 0.15], ['clubPts', 0.15], ['compPts', 0.15], ['bonusPts', 0.15]]);
+        s.allRoundScore = Math.max(0, Math.round((baseAllRound - (s.demeritPts * 0.5)) * 10) / 10);
         s.isAllRoundQualified = (s.demeritPts < 20);
       });
 
@@ -2336,15 +2425,15 @@
       const bestSorted = [...bestPool].sort((a, b) => (b.allRoundScore - a.allRoundScore) || (b.grandTotal - a.grandTotal));
       const bestStudent = bestSorted[0];
 
-      const rankedBy = (key) => [...stats].sort((a, b) => b[key] - a[key]);
+      const rankedBy = (key) => [...stats].sort((a, b) => (b[key] - a[key]) || (b.grandTotal - a.grandTotal));
       const topBy = (key) => rankedBy(key)[0];
       return [
-        { icon: "🕌", title: "Spiritual Star", desc: "Quran + Swalath", winner: topBy('spiritual'), topList: rankedBy('spiritual').slice(0, 5), valKey: 'spiritual' },
-        { icon: "📖", title: "Scholar of the Month", desc: "Muthala'a + Word Study", winner: topBy('scholar'), topList: rankedBy('scholar').slice(0, 5), valKey: 'scholar' },
-        { icon: "📚", title: "Star Reader", desc: "Extra Reading Pages", winner: topBy('reader'), topList: rankedBy('reader').slice(0, 5), valKey: 'reader' },
-        { icon: "⏰", title: "Consistency Champion", desc: "9 Daily Adhkar & Habits", winner: topBy('consistency'), topList: rankedBy('consistency').slice(0, 5), valKey: 'consistency' },
-        { icon: "🌟", title: "Best Conduct", desc: "Behaviour & Ustad Eval", winner: topBy('conduct'), topList: rankedBy('conduct').slice(0, 5), valKey: 'conduct' },
-        { icon: "👑", title: "Best Student of the Month", desc: "Daily 25% • Acad 20% • Quiz 15% • Club 15% • Comp 15% • Bonus 10%", winner: bestStudent, topList: bestSorted.slice(0, 5), valKey: 'allRoundScore', suffix: '%' }
+        { icon: "🕌", title: "Spiritual Star", desc: "Club C01 40% • Quran/Swalath 40% • Eval 20%", winner: topBy('spiritualPct'), topList: rankedBy('spiritualPct').slice(0, 5), valKey: 'spiritualPct', suffix: '%' },
+        { icon: "📖", title: "Scholar of the Month", desc: "Exam/Proj 35% • i-Quest 25% • Muthala'a 20% • C02/C08 20%", winner: topBy('scholarPct'), topList: rankedBy('scholarPct').slice(0, 5), valKey: 'scholarPct', suffix: '%' },
+        { icon: "📚", title: "Star Reader", desc: "Reading 30% • Book/Risala 25% • C06/C07/C09 25% • Rev/Quiz 20%", winner: topBy('readerPct'), topList: rankedBy('readerPct').slice(0, 5), valKey: 'readerPct', suffix: '%' },
+        { icon: "⏰", title: "Consistency Champion", desc: "Habits 45% • Notes/Eval 25% • C03 15% • Clean 15%", winner: topBy('consistencyPct'), topList: rankedBy('consistencyPct').slice(0, 5), valKey: 'consistencyPct', suffix: '%' },
+        { icon: "🌟", title: "Best Conduct", desc: "Ustad Eval 55% • C03/C04 25% • Clean 20%", winner: topBy('conductPct'), topList: rankedBy('conductPct').slice(0, 5), valKey: 'conductPct', suffix: '%' },
+        { icon: "👑", title: "Best Student of the Month", desc: "Daily 20% • Acad 20% • i-Quest 15% • Club 15% • Comp 15% • Bonus 15%", winner: bestStudent, topList: bestSorted.slice(0, 5), valKey: 'allRoundScore', suffix: '%' }
       ];
     }
 
