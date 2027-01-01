@@ -1613,6 +1613,7 @@
       libraryBooks: JSON.parse(localStorage.getItem('icon_lib_books')) || [],
       otherFines: JSON.parse(localStorage.getItem('icon_other_fines')) || [],
       demeritLogs: JSON.parse(localStorage.getItem('icon_dem_logs')) || [],
+      demeritHistory: JSON.parse(localStorage.getItem('icon_dem_hist')) || [],
       demeritCarry: JSON.parse(localStorage.getItem('icon_dem_carry')) || [],
       bonusLogs: JSON.parse(localStorage.getItem('icon_bonus_logs')) || [],
       rewardClaims: JSON.parse(localStorage.getItem('icon_reward_claims')) || [],
@@ -1658,6 +1659,7 @@
       localStorage.setItem('icon_lib_books', JSON.stringify(APP.libraryBooks));
       localStorage.setItem('icon_other_fines', JSON.stringify(APP.otherFines));
       localStorage.setItem('icon_dem_logs', JSON.stringify(APP.demeritLogs));
+      localStorage.setItem('icon_dem_hist', JSON.stringify(APP.demeritHistory));
       localStorage.setItem('icon_dem_carry', JSON.stringify(APP.demeritCarry));
       localStorage.setItem('icon_bonus_logs', JSON.stringify(APP.bonusLogs));
       localStorage.setItem('icon_reward_claims', JSON.stringify(APP.rewardClaims));
@@ -1719,6 +1721,7 @@
           if (json.data.libraryBooks) APP.libraryBooks = json.data.libraryBooks;
           if (json.data.otherFines) APP.otherFines = json.data.otherFines;
           if (json.data.demeritLogs) APP.demeritLogs = json.data.demeritLogs;
+          if (json.data.demeritHistory) APP.demeritHistory = json.data.demeritHistory;
           if (json.data.demeritCarry) APP.demeritCarry = json.data.demeritCarry;
           if (json.data.bonusLogs) APP.bonusLogs = json.data.bonusLogs;
           if (json.data.rewardClaims) APP.rewardClaims = json.data.rewardClaims;
@@ -6115,13 +6118,22 @@
       return (APP.bonusLogs || []).filter(l => String(l.StudentID) === String(sid)).reduce((s, l) => s + (Number(l.Points) || 0), 0);
     }
     function getDemeritBonusLock(sid) {
-      const logs = (typeof demLogsOf === 'function')
-        ? demLogsOf(sid)
-        : (APP.demeritLogs || []).filter(l => String(l.StudentID) === String(sid));
-      const demeritTotal = logs.reduce((s, l) => s + (Number(l.Points) || 0), 0);
-      const demeritPenalty = Number((demeritTotal * 0.5).toFixed(1));
+      const targetId = String(sid);
+      const seen = new Set();
+      const allLogs = [];
+      [...(APP.demeritHistory || []), ...(APP.demeritLogs || [])].forEach(l => {
+        if (!l || String(l.StudentID) !== targetId) return;
+        const key = l.ID ? String(l.ID) : `${formatCleanDate(l.Date)}_${l.Points}_${l.Reason || ''}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        allLogs.push(l);
+      });
+      const demeritTotal = allLogs.reduce((s, l) => s + (Number(l.Points) || 0), 0);
+      const demeritPenalty = Math.max(0, Number((demeritTotal * 0.5).toFixed(1)));
       let lastDemeritDate = '';
-      logs.forEach(l => {
+      allLogs.forEach(l => {
+        // Ignore waived/zeroed entries when determining the 15-day clean-record freeze date
+        if ((Number(l.Points) || 0) <= 0) return;
         const ds = formatCleanDate(l.Date);
         if (/^\d{4}-\d{2}-\d{2}$/.test(ds) && ds > lastDemeritDate) lastDemeritDate = ds;
       });
