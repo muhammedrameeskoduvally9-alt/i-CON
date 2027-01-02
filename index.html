@@ -7234,25 +7234,47 @@ Highlight one strength and one specific area to improve. If any exam or quiz is 
       const bonusPts = (APP.bonusLogs || []).filter(r => r.StudentID === sid && inPeriod(r.Date)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
       const demeritPts = (APP.demeritLogs || []).filter(r => r.StudentID === sid && inPeriod(r.Date)).reduce((s, r) => s + (Number(r.Points) || 0), 0);
 
-      // Quiz stats from live i-Quest sync
+      // Quiz stats from live i-Quest sync (safely guards object vs array shapes)
       let quizPts = 0, quizCount = 0;
-      const qHist = APP.quizWeeklyHistory;
-      if (qHist && qHist.byWeek) {
-        Object.keys(qHist.byWeek).forEach(wkKey => {
-          const rows = qHist.byWeek[wkKey] || [];
-          rows.forEach(r => {
-            const rd = formatCleanDate(r.date || r.timestamp || '');
-            if (r.studentId === sid && (!rd || inPeriod(rd))) {
-              if (per === 'month' && rd && rd.slice(0, 7) !== curYm) return;
-              if (per === 'week' && rd && rd < wkStart) return;
-              quizPts += Number(r.score || r.points || 0);
-              quizCount += 1;
-            }
-          });
+      const qSync = (typeof normalizeQuestSync === 'function') ? normalizeQuestSync(APP.questSync) : null;
+      const dqList = (qSync && Array.isArray(qSync.dailyQuizHistory) && qSync.dailyQuizHistory.length)
+        ? qSync.dailyQuizHistory
+        : ((qSync && Array.isArray(qSync.dailyQuizSubs)) ? qSync.dailyQuizSubs : []);
+      if (dqList.length) {
+        dqList.forEach(r => {
+          if (!r || String(r.studentId || r.StudentID || '').toUpperCase() !== targetSid) return;
+          if (r.mode === 'UNLOCKED' || r.mode === 'IN_PROGRESS') return;
+          const rd = formatCleanDate(r.dateStr || r.date || r.submittedAt || r.timestamp || '');
+          if (rd && !inPeriod(rd)) return;
+          quizPts += Number(r.score || r.points || 0);
+          quizCount += 1;
         });
       }
-      if (quizPts === 0 && per === 'month' && APP.quizMonthlyScores && APP.quizMonthlyScores[curYm]) {
-        quizPts = Number(APP.quizMonthlyScores[curYm][sid] || 0);
+      if (quizPts === 0 && APP.quizMonthlyScores && APP.quizMonthlyScores[curYm] && per === 'month') {
+        quizPts = Number(APP.quizMonthlyScores[curYm][student.id] || APP.quizMonthlyScores[curYm][targetSid] || 0);
+      }
+      // Also guard legacy byWeek objects in case they contain winner records
+      if (quizPts === 0 && APP.quizWeeklyHistory && APP.quizWeeklyHistory.byWeek) {
+        const byW = APP.quizWeeklyHistory.byWeek;
+        Object.keys(byW).forEach(wkKey => {
+          const wkVal = byW[wkKey];
+          if (Array.isArray(wkVal)) {
+            wkVal.forEach(r => {
+              if (!r || String(r.studentId || '').toUpperCase() !== targetSid) return;
+              const rd = formatCleanDate(r.date || r.dateStr || r.timestamp || '');
+              if (rd && !inPeriod(rd)) return;
+              quizPts += Number(r.score || r.points || 0);
+              quizCount += 1;
+            });
+          } else if (wkVal && typeof wkVal === 'object' && inPeriod(wkKey)) {
+            Object.values(wkVal).forEach(entry => {
+              if (entry && typeof entry === 'object' && String(entry.studentId || entry.id || '').toUpperCase() === targetSid) {
+                quizPts += Number(entry.totalScore || entry.score || 0);
+                quizCount += Number(entry.attempts || 1);
+              }
+            });
+          }
+        });
       }
 
       // Rank within same category
